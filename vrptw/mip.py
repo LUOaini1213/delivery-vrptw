@@ -1,6 +1,7 @@
 """Exact 2-index MIP for (multi-depot) VRPTW with payload-dependent battery energy.
 
-Solved with HiGHS through scipy.optimize.milp. Only meant for small instances
+Solved with HiGHS through scipy.optimize.milp by default; the same model can also be handed to
+HiGHS through highspy or to COPT (solver="highs" / "copt", see solvers.py). Only meant for small instances
 (up to ~25 customers); it gives provable optima (or a certified gap when the
 time limit is hit) against which the heuristics are measured.
 
@@ -36,6 +37,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_matrix
 
 from .checker import evaluate
+from .solvers import SOLVERS, solve_milp
 
 
 # Solver-boundary tolerances only; they never turn arbitrary fractional arcs
@@ -62,14 +64,18 @@ class _Builder:
         return LinearConstraint(A, np.array(self.lo), np.array(self.hi))
 
 
-def solve_mip(inst, time_limit: float = 60.0, mip_rel_gap: float = 0.0, max_routes_per_depot=None, verbose=False):
+def solve_mip(inst, time_limit: float = 60.0, mip_rel_gap: float = 0.0, max_routes_per_depot=None, verbose=False,
+              solver="scipy", relaxation_only=False):
     """Return an independently audited incumbent, with a separate optimality flag.
 
     A positive requested gap can yield a valid incumbent without a proof of
     optimality. Invalid solver output is withheld with status 4, valid=False.
     max_routes_per_depot explicitly overrides the instance's per-depot limit.
+    relaxation_only drops the integer requirement and returns just the lower bound of that linear program.
     """
     inst.validate()
+    if solver not in ("scipy", *SOLVERS):
+        raise ValueError(f"unknown solver {solver!r}")
     for label, value in (("time_limit", time_limit), ("mip_rel_gap", mip_rel_gap)):
         if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
             raise ValueError(f"{label} must be a finite nonnegative number")
@@ -258,13 +264,23 @@ def solve_mip(inst, time_limit: float = 60.0, mip_rel_gap: float = 0.0, max_rout
                     B.add({yv[i, d]: 1.0, yv[j, d]: -1.0, a_: 1.0}, -np.inf, 1)
 
     cons = B.constraint(nvar)
+    if relaxation_only:
+        integ = np.zeros(nvar)
     t0 = time.perf_counter()
-    res = milp(c, constraints=[cons], integrality=integ, bounds=Bounds(lb, ub),
-               options={"time_limit": time_limit, "mip_rel_gap": mip_rel_gap, "disp": verbose})
+    if solver == "scipy":
+        res = milp(c, constraints=[cons], integrality=integ, bounds=Bounds(lb, ub),
+                   options={"time_limit": time_limit, "mip_rel_gap": mip_rel_gap, "disp": verbose})
+    else:
+        res = solve_milp(solver, c, cons.A, cons.lb, cons.ub, lb, ub, integ,
+                         time_limit=time_limit, rel_gap=mip_rel_gap)
     secs = time.perf_counter() - t0
     status = res.status if isinstance(res.status, Integral) and not isinstance(res.status, bool) else 4
     out = {"status": int(status), "message": res.message, "seconds": secs, "n_arcs": nx,
            "n_vars": nvar, "n_cons": len(B.lo)}
+    if relaxation_only:
+        out.update(valid=False, optimal=False, objective=None, routes=None, gap=None,
+                   bound=float(res.fun) if status == 0 else None)
+        return out
     if res.x is None:
         out.update(valid=False, optimal=False, objective=None,
                    bound=_finite_metadata(getattr(res, "mip_dual_bound", None)), gap=None, routes=None)

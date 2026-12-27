@@ -1,0 +1,4 @@
+# Optional: the COPT solver, only needed for the cross-checks against HiGHS.
+# Without a licence file it runs in a size-limited mode that its own start-up message describes as
+# "for non-commercial use". Read the vendor's licence terms before using it for anything else.
+coptpy==9.0.1
