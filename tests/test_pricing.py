@@ -111,7 +111,7 @@ def ng_walks(inst, masks):
 
 
 @pytest.mark.parametrize("size", [1, 2, 3])
-@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("seed", range(10))
 def test_small_memory_sets_give_exactly_the_relaxed_optimum(seed, size):
     inst = small_instance(seed, n=5, capacity=11, width=90.0)
     data = RouteData(inst)

@@ -212,10 +212,11 @@ class Pricer:
     def __init__(self, data: RouteData, ng: NgSets, crude_size=1, bound_size=4, quick_sizes=(1, 4)):
         self.data, self.ng = data, ng
         self.quick = [NgSets(data.neighbour_sets(s), s) for s in quick_sizes]
-        self.crude = NgSets(data.neighbour_sets(crude_size), crude_size)
-        self.medium = NgSets(data.neighbour_sets(bound_size), bound_size)
+        # The sweeps that only supply bounds must allow every route the main sweep allows, so their sets are
+        # always parts of the main sets (which can only grow).
+        self.crude, self.medium = (NgSets([a & b for a, b in zip(data.neighbour_sets(s), ng.mask)], s)
+                                   for s in (crude_size, bound_size))
         self.stats = {"heuristic_calls": 0, "exact_calls": 0, "labels": 0, "bound_labels": 0}
-        self.last_steps = None
 
     # ------------------------------------------------------------------ entry points
 
@@ -239,7 +240,6 @@ class Pricer:
         d = self.data
         ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.crude, False, None, deadline)[3]
         back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, ahead, deadline)[3]
-        self.last_steps = ahead, back
         found, parent, node, _ = self._sweep(d.forward, pi, -sigma, forbidden, self.ng, True, back, deadline)
         return self._collect(found, parent, node, max_routes)
 
