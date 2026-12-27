@@ -65,17 +65,20 @@ class _Builder:
 
 
 def solve_mip(inst, time_limit: float = 60.0, mip_rel_gap: float = 0.0, max_routes_per_depot=None, verbose=False,
-              solver="scipy", relaxation_only=False):
+              solver="scipy", relaxation_only=False, cpu_limit=None):
     """Return an independently audited incumbent, with a separate optimality flag.
 
     A positive requested gap can yield a valid incumbent without a proof of
     optimality. Invalid solver output is withheld with status 4, valid=False.
     max_routes_per_depot explicitly overrides the instance's per-depot limit.
+    cpu_limit (solver="highs" only) also stops after that many seconds of this process's own computing time.
     relaxation_only drops the integer requirement and returns just the lower bound of that linear program.
     """
     inst.validate()
     if solver not in ("scipy", *SOLVERS):
         raise ValueError(f"unknown solver {solver!r}")
+    if cpu_limit is not None and solver != "highs":
+        raise ValueError("cpu_limit is available for solver='highs' only")
     for label, value in (("time_limit", time_limit), ("mip_rel_gap", mip_rel_gap)):
         if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value) or value < 0:
             raise ValueError(f"{label} must be a finite nonnegative number")
@@ -272,7 +275,7 @@ def solve_mip(inst, time_limit: float = 60.0, mip_rel_gap: float = 0.0, max_rout
                    options={"time_limit": time_limit, "mip_rel_gap": mip_rel_gap, "disp": verbose})
     else:
         res = solve_milp(solver, c, cons.A, cons.lb, cons.ub, lb, ub, integ,
-                         time_limit=time_limit, rel_gap=mip_rel_gap)
+                         time_limit=time_limit, rel_gap=mip_rel_gap, cpu_limit=cpu_limit)
     secs = time.perf_counter() - t0
     status = res.status if isinstance(res.status, Integral) and not isinstance(res.status, bool) else 4
     out = {"status": int(status), "message": res.message, "seconds": secs, "n_arcs": nx,

@@ -167,6 +167,18 @@ MUTANTS = [
      "return np.rint(np.asarray(matrix, dtype=float) * f) / f", "distances are rounded instead of truncated"),
     ("M62", "vrptw/mip.py", "bound=float(res.fun) if status == 0 else None)", "bound=float(res.fun) * 1.02 if status == 0 else None)",
      "arc model: the reported relaxation is higher than it is"),
+    ("M63", "vrptw/branch_price.py", "sum([i not in area and j in area for i, j in zip(r[:-1], r[1:])])",
+     "sum([j in area for i, j in zip(r[:-1], r[1:])])", "areas: counts customers served instead of entries"),
+    ("M64", "vrptw/branch_price.py", "extra = sum(min(low * p, high * p)", "extra = sum(max(low * p, high * p)",
+     "areas: their rules add too much to the bound"),
+    ("M65", "vrptw/pricing.py", "c -= credit[i][j] if way is d.forward else credit[j][i]", "c -= credit[i][j]",
+     "areas: the backward sweep credits the opposite road"),
+    ("M66", "vrptw/branch_price.py", "for new_low, new_high in ((low, f), (f + 1, high)):",
+     "for new_low, new_high in ((low, f), (f + 2, high)):", "split: plans with one particular number of visits are lost"),
+    ("M67", "vrptw/solvers.py", "        self.h.deleteRows(1, np.array([self.m], dtype=np.int32))\n", "",
+     "HiGHS master: a trial rule is never removed"),
+    ("M68", "vrptw/branch_price.py", "max(1, math.ceil(need - 1e-9))", "max(1, math.ceil(need - 1e-9) + 1)",
+     "areas: demands one visit more than the load requires"),
 ]
 EQUIVALENT = ("M00", "vrptw/checker.py", "EPS = 1e-6\n", "EPS = 1e-6  # equivalent mutant\n",
               "equivalent mutant (comment only) - must SURVIVE")

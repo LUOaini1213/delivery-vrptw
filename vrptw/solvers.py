@@ -19,6 +19,7 @@ from __future__ import annotations
 import importlib.util
 import math
 import os
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,7 +27,7 @@ from scipy.sparse import csc_matrix
 
 SOLVERS = ("highs", "copt")
 _PACKAGE = {"highs": "highspy", "copt": "coptpy"}
-THREADS = 2
+THREADS = 1
 COPT_FREE_LIMIT = 2000  # rows and columns of an integer model without a licence file
 
 
@@ -89,14 +90,21 @@ def _gap(value, bound):
 
 
 def solve_milp(solver, c, A, row_lower, row_upper, col_lower, col_upper, integer, *,
-               time_limit=60.0, rel_gap=0.0) -> MilpResult:
-    """Minimise c x subject to row_lower <= A x <= row_upper, bounds, and x_j integer where integer[j]."""
+               time_limit=60.0, rel_gap=0.0, cpu_limit=None) -> MilpResult:
+    """Minimise c x subject to row_lower <= A x <= row_upper, bounds, and x_j integer where integer[j].
+
+    time_limit is wall-clock time. cpu_limit (HiGHS only) counts the seconds this process really computed,
+    which is the fairer budget on a machine that other programs are using too.
+    """
     _require(solver)
+    if cpu_limit is not None and solver != "highs":
+        raise ValueError("cpu_limit is available for HiGHS only")
     A = csc_matrix(A)
     args = [np.asarray(v, dtype=float) for v in (c, row_lower, row_upper, col_lower, col_upper)]
     integer = np.asarray(integer).astype(bool)
-    run = _highs_milp if solver == "highs" else _copt_milp
-    return run(args[0], A, *args[1:], integer, float(time_limit), float(rel_gap))
+    if solver == "highs":
+        return _highs_milp(args[0], A, *args[1:], integer, float(time_limit), float(rel_gap), cpu_limit)
+    return _copt_milp(args[0], A, *args[1:], integer, float(time_limit), float(rel_gap))
 
 
 # ------------------------------------------------------------------------------- HiGHS
@@ -109,9 +117,25 @@ def _new_highs():
     return h
 
 
-def _highs_milp(c, A, rl, ru, cl, cu, integer, time_limit, rel_gap):
+def _stop_after_cpu(h, seconds):
+    import highspy
+    stop = time.process_time() + seconds
+
+    def check(kind, message, data_out, data_in, user_data):
+        if data_in is not None and time.process_time() >= stop:
+            data_in.user_interrupt = True
+
+    h.setCallback(check, None)
+    kinds = highspy.cb.HighsCallbackType
+    for kind in (kinds.kCallbackMipInterrupt, kinds.kCallbackSimplexInterrupt, kinds.kCallbackIpmInterrupt):
+        h.startCallback(kind)
+
+
+def _highs_milp(c, A, rl, ru, cl, cu, integer, time_limit, rel_gap, cpu_limit):
     import highspy
     h = _new_highs()
+    if cpu_limit is not None:
+        _stop_after_cpu(h, cpu_limit)
     h.setOptionValue("time_limit", time_limit)
     h.setOptionValue("mip_rel_gap", rel_gap)
     h.setOptionValue("mip_abs_gap", 1e-6)
@@ -127,7 +151,7 @@ def _highs_milp(c, A, rl, ru, cl, cu, integer, time_limit, rel_gap):
     ms = h.getModelStatus()
     info = h.getInfo()
     S = highspy.HighsModelStatus
-    status = {S.kOptimal: 0, S.kTimeLimit: 1, S.kIterationLimit: 1, S.kInfeasible: 2}.get(ms, 4)
+    status = {S.kOptimal: 0, S.kTimeLimit: 1, S.kIterationLimit: 1, S.kInterrupt: 1, S.kInfeasible: 2}.get(ms, 4)
     has_x = info.primal_solution_status == 2  # a feasible point is available
     x = np.array(h.getSolution().col_value) if has_x else None
     fun = float(info.objective_function_value) if has_x else None
@@ -174,6 +198,17 @@ class _HighsMaster:
             raise SolverError(f"HiGHS stopped with {self.h.modelStatusToString(ms)}")
         s = self.h.getSolution()
         return float(self.h.getInfo().objective_function_value), np.array(s.col_value), np.array(s.row_dual)
+
+    def solve_with_row(self, terms, low, high):
+        """Optimal value with one more row, low <= sum of terms <= high ({column: coefficient}); the row is removed again."""
+        import highspy
+        self.h.addRow(float(low), float(high), len(terms), np.array(list(terms), dtype=np.int32),
+                      np.array(list(terms.values()), dtype=float))
+        self.h.run()
+        ok = self.h.getModelStatus() == highspy.HighsModelStatus.kOptimal
+        value = float(self.h.getInfo().objective_function_value) if ok else np.inf
+        self.h.deleteRows(1, np.array([self.m], dtype=np.int32))
+        return value
 
     def solve_restricted(self, off, row, low, high):
         """Optimal value with the columns in `off` fixed to 0 and new bounds on one row; the model is restored."""
@@ -272,6 +307,14 @@ class _CoptMaster:
         if self.model.status != self.cp.COPT.OPTIMAL:
             raise SolverError(f"COPT stopped with status {self.model.status}")
         return float(self.model.lpobjval), np.array(self.model.getValues()), np.array(self.model.getDuals())
+
+    def solve_with_row(self, terms, low, high):
+        expr = self.cp.LinExpr([(self.vars[c], float(v)) for c, v in terms.items()])
+        extra = self.model.addBoundConstr(expr, float(low), float(high))
+        self.model.solveLP()
+        value = float(self.model.lpobjval) if self.model.status == self.cp.COPT.OPTIMAL else np.inf
+        extra.remove()
+        return value
 
     def solve_restricted(self, off, row, low, high):
         info = self.cp.COPT.Info

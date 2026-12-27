@@ -12,8 +12,9 @@ generation: start with a few routes, solve the small linear program ("master pro
 dual prices, ask the pricing problem (pricing.py) for routes of negative reduced cost, add them, repeat.
 When there are none left, the linear program is optimal over *all* routes and its value is a lower bound
 on the best plan. An integer program over the routes found so far then gives a real plan. If its cost
-equals the bound the plan is proven optimal; otherwise the problem is split in two (first on the number of
-vehicles, then on "is road i -> j used or not") and each part is bounded the same way.
+equals the bound the plan is proven optimal; otherwise the problem is split in two and each part is bounded
+the same way. Possible splits: the number of vehicles; how often vehicles enter a neighbourhood of a few
+customers ("at most once" / "at least twice"); whether a road i -> j is used or not.
 
 The bound that is reported is not the solver's objective value. It is recomputed from the prices and the
 smallest reduced cost, which by linear-programming duality is a valid bound even before convergence.
@@ -40,12 +41,13 @@ MAX_IP_COLUMNS = COPT_FREE_LIMIT - 100    # the integer master must fit the size
 
 @dataclass(frozen=True)
 class Node:
-    """One part of the split problem: forbidden roads and the allowed number of vehicles."""
+    """One part of the split problem: forbidden roads, allowed number of vehicles, visits to areas."""
     forbidden: frozenset
     low: int
     high: int
+    areas: tuple = ()                 # (customers, fewest, most) times that vehicles enter this group of customers
     depth: int = 0
-    prices: tuple | None = None       # prices at the end of the parent problem: a good place to start
+    prices: tuple | None = None       # prices at the end of the parent problem (customers, vehicles, areas)
     bound: float = -math.inf          # lower bound of the parent problem
 
 
@@ -57,8 +59,13 @@ def _bound_value(pi, sigma, min_rc, low, high):
 
 class BranchPrice:
     def __init__(self, inst, solver="highs", ng_size=10, ng_max=None, cost_step=None, time_limit=None,
-                 max_routes_per_call=60, node_limit=None, trace=None, start_routes=True, trials=12):
-        """cost_step: if every route cost is a multiple of this number, bounds are rounded up to it."""
+                 max_routes_per_call=60, node_limit=None, trace=None, start_routes=True, trials=60, area_size=12):
+        """cost_step: if every route cost is a multiple of this number, bounds are rounded up to it.
+
+        time_limit counts the seconds this process really computed (CPU time), not the clock on the wall:
+        other programs on the machine must not decide what counts as solved.
+        trials: how many roads and how many areas are tried before each split. area_size: largest area.
+        """
         self.inst, self.solver = inst, solver
         self.data = RouteData(inst)
         n = self.data.n
@@ -81,6 +88,14 @@ class BranchPrice:
         self.lp_solves = self.nodes = self.ip_solves = self.trial_lps = 0
         self.root = {}
         self.prices = self.last_master = None
+        # areas that may be split on: every customer with its 1, 2, ... nearest neighbours
+        dist, areas = self.data.cost, set()
+        for i in self.data.cust:
+            near = sorted(self.data.cust, key=lambda k: (0.0 if k == i else dist[i][k], k))
+            areas |= {frozenset(near[:k]) for k in range(2, min(area_size, n - 1) + 1)}
+        self.areas = sorted(areas, key=sorted)
+        self.inside = np.array([[float(j in a) for j in range(n + 1)] for a in self.areas]).reshape(-1, n + 1)
+        self.entries: dict[frozenset, dict] = {}
         for j in self.data.cust:
             r = (0, j, 0)
             if (0, j) in self.data.arcs and (j, 0) in self.data.arcs and self._time_ok(r):
@@ -133,51 +148,84 @@ class BranchPrice:
 
     def _new_master(self, node, scale=1.0):
         n = self.n
-        lp = make_master(self.solver, [1.0] * n + [node.low], [1.0] * n + [node.high])
-        # One artificial variable per customer, and one for a missing vehicle, keep the master feasible after
-        # branching. They only relax the problem, so every bound stays valid. Their cost is also a ceiling
+        lp = make_master(self.solver, [1.0] * n + [node.low] + [low for _, low, _ in node.areas],
+                         [1.0] * n + [node.high] + [high for _, _, high in node.areas])
+        rows = n + 1 + len(node.areas)
+        # One artificial variable per row (a customer, a vehicle or a visit that is missing) keeps the master
+        # feasible after branching. They only relax the problem, so every bound stays valid. Their cost is also a ceiling
         # for the price of that row: starting a little above the parent's prices stops the prices from
         # jumping around. An artificial variable that is still used at the end was too cheap (or the node is
         # empty): column_generation then raises the ceilings and goes on.
-        if node.prices is None:
-            ceiling = [self.big] * (n + 1)
-        else:
-            ceiling = [1.25 * max(p, 0.0) + 0.02 * self.big for p in node.prices]
-        lp.add_columns([scale * c for c in ceiling], [{r: 1.0} for r in range(n + 1)])
+        ceiling = [self.big] * rows
+        for r, p in enumerate(node.prices or ()):
+            ceiling[r] = 1.25 * max(p, 0.0) + 0.02 * self.big
+        lp.add_columns([scale * c for c in ceiling], [{r: 1.0} for r in range(rows)])
         routes = {}
         room = math.inf if node.prices is None else max(self.best_cost - node.bound, 1.0)
-        self._extend(lp, routes, [r for r in self.pool if not node.forbidden & self.arcs_of[r]
-                                  and self._reduced(r, node.prices) <= room])
+        self._extend(node, lp, routes, [r for r in self.pool if not node.forbidden & self.arcs_of[r]
+                                        and self._reduced(node, r, node.prices) <= room])
         return lp, routes
 
-    def _reduced(self, r, prices):
-        """Reduced cost of a known route (0 when there are no prices yet)."""
+    def _visits(self, area, r):
+        """How often route r enters the area."""
+        known = self.entries.setdefault(area, {})
+        got = known.get(r)
+        if got is None:
+            got = known[r] = sum([i not in area and j in area for i, j in zip(r[:-1], r[1:])])
+        return got
+
+    def _reduced(self, node, r, prices):
+        """Reduced cost of a known route (0 when there are no prices yet; a new area has no price yet)."""
         if prices is None:
             return 0.0
-        return self.pool[r] - sum([prices[j - 1] for j in r[1:-1]]) - prices[-1]
+        n = self.n
+        rc = self.pool[r] - sum([prices[j - 1] for j in r[1:-1]]) - prices[n]
+        for (area, _, _), p in zip(node.areas, prices[n + 1:]):
+            rc -= p * self._visits(area, r)
+        return rc
 
-    def _extend(self, lp, routes, new):
+    def _credit(self, node, area_prices):
+        """What the area prices take off the cost of every road that enters an area (None if nothing)."""
+        total = np.zeros((self.n + 1, self.n + 1))
+        for (area, _, _), p in zip(node.areas, area_prices):
+            z = np.array([float(j in area) for j in range(self.n + 1)])
+            total += p * np.outer(1.0 - z, z)
+        return total.tolist() if np.any(total) else None
+
+    def _bound(self, node, prices, min_rc):
+        """Lower bound of this part from prices alone, see _bound_value; every area adds what its rule is worth."""
+        n = self.n
+        extra = sum(min(low * p, high * p) for (_, low, high), p in zip(node.areas, prices[n + 1:]))
+        return _bound_value(prices[:n], prices[n], min_rc, node.low, node.high) + extra
+
+    def _extend(self, node, lp, routes, new):
         """Put routes into the master; `routes` remembers their order (route -> column number)."""
-        lp.add_columns([self.pool[r] for r in new], [self.column_of[r] for r in new])
+        first = self.n + 1 + len(node.areas)
+        cols = [self.column_of[r] for r in new]
+        if node.areas:
+            cols = [{**col, **{self.n + 1 + k: float(v) for k, (area, _, _) in enumerate(node.areas)
+                               if (v := self._visits(area, r))}} for r, col in zip(new, cols)]
+        lp.add_columns([self.pool[r] for r in new], cols)
         for r in new:
-            routes[r] = self.n + 1 + len(routes)
+            routes[r] = first + len(routes)
 
     def column_generation(self, node, deadline=None, stop_at_incumbent=True):
         """Solve the linear relaxation of one node. Returns (bound, {route: value}) or (inf, None) if it is empty."""
         n = self.n
         scale = 1.0
         lp, routes = self._new_master(node)
-        art = n + 1
+        art = n + 1 + len(node.areas)
         best_bound = self.node_bound = -math.inf
         while True:
             obj, x, dual = lp.solve()
             self.lp_solves += 1
-            pi, sigma = dual[:n].tolist(), float(dual[n])
-            new, _ = self.pricer.heuristic(pi, sigma, node.forbidden, self.per_call, deadline)
+            prices = tuple(dual.tolist())
+            pi, sigma, credit = prices[:n], prices[n], self._credit(node, prices[n + 1:])
+            new, _ = self.pricer.heuristic(pi, sigma, node.forbidden, self.per_call, deadline, credit)
             exact = not new
             if exact:
-                new, min_rc = self.pricer.exact(pi, sigma, node.forbidden, self.per_call, deadline)
-                best_bound = max(best_bound, _bound_value(pi, sigma, min_rc, node.low, node.high))
+                new, min_rc = self.pricer.exact(pi, sigma, node.forbidden, self.per_call, deadline, credit)
+                best_bound = max(best_bound, self._bound(node, prices, min_rc))
                 self.node_bound = best_bound
             if self.trace is not None:
                 self.trace.append({"objective": obj, "pi": [round(v, 6) for v in pi], "sigma": round(sigma, 6),
@@ -189,7 +237,7 @@ class BranchPrice:
             if fresh:
                 if stop_at_incumbent and exact and self._closed(best_bound):
                     return best_bound, None
-                self._extend(lp, routes, fresh)
+                self._extend(node, lp, routes, fresh)
                 continue
             if new:
                 raise RuntimeError("a route already in the master problem was priced as attractive")
@@ -206,7 +254,7 @@ class BranchPrice:
             if self._grow_memory(values):          # a used route repeats a customer: remember more, go on
                 lp, routes = self._new_master(node, scale)
                 continue
-            self.prices = (*pi, sigma)
+            self.prices = prices
             self.last_master = lp, routes
             return best_bound, values
 
@@ -217,10 +265,11 @@ class BranchPrice:
         """
         if self.best_routes is None:
             return node
-        pi, sigma = list(self.prices[:-1]), self.prices[-1]
-        base = _bound_value(pi, sigma, 0.0, node.low, node.high)
+        n, prices = self.n, self.prices
+        base = self._bound(node, prices, 0.0)
         try:
-            via = self.pricer.arc_bounds(pi, sigma, node.forbidden, deadline)
+            via = self.pricer.arc_bounds(prices[:n], prices[n], node.forbidden, deadline,
+                                         self._credit(node, prices[n + 1:]))
         except PricingTimeout:
             return node
         gone = {a for a, rc in via.items() if self._closed(base + rc - self.n * RC_EPS)}
@@ -258,7 +307,8 @@ class BranchPrice:
         usable = [r for r in self.pool if len(set(r[1:-1])) == len(r) - 2]
         if len(usable) > MAX_IP_COLUMNS:
             # keep the routes with the smallest reduced cost under the last root prices
-            usable.sort(key=lambda r: (self._reduced(r, self.root["prices"]), r))
+            root = Node(frozenset(), 1, self.fleet)
+            usable.sort(key=lambda r: (self._reduced(root, r, self.root["prices"]), r))
             usable = usable[:MAX_IP_COLUMNS]
         n, k = self.n, len(usable)
         A = np.zeros((n + 1, k))
@@ -275,24 +325,46 @@ class BranchPrice:
     # ------------------------------------------------------------------ branching
 
     def _candidates(self, values):
-        """What could be split on: a fractional number of vehicles, and the roads used closest to one half."""
-        flow = {}
-        for r, v in values.items():
-            for a in zip(r[:-1], r[1:]):
-                if a[0] and a[1]:
-                    flow[a] = flow.get(a, 0.0) + v
-        roads = sorted((abs(v - 0.5), a) for a, v in flow.items() if abs(v - round(v)) > 1e-5)
-        vehicles = sum(values.values())
-        out = [a for _, a in roads[:self.trials]]
-        return ([vehicles] if abs(vehicles - round(vehicles)) > 1e-5 else []) + out
+        """What could be split on: a fractional number of vehicles, of visits to an area, or of uses of a road.
 
-    def _split(self, node, what):
+        Values closest to one half come first. Returns a list of (kind, subject, value).
+        """
+        n = self.n
+        flow = np.zeros((n + 1, n + 1))
+        for r, v in values.items():
+            for i, j in zip(r[:-1], r[1:]):
+                flow[i, j] += v
+        frac = lambda v: abs(v - np.rint(v)) > 1e-5
+        vehicles = float(flow[0].sum())
+        out = [("vehicles", None, vehicles)] if frac(vehicles) else []
+        z = self.inside
+        visits = z @ flow.sum(axis=0) - ((z @ flow) * z).sum(axis=1)       # everything that enters minus what stays inside
+        off = np.abs(visits - np.floor(visits) - 0.5)
+        out += [("area", self.areas[k], float(visits[k])) for k in np.lexsort((np.arange(len(off)), off))[:self.trials]
+                if frac(visits[k])]
+        roads = sorted((abs(flow[i, j] - 0.5), i, j) for i in self.data.cust for j in self.data.cust if frac(flow[i, j]))
+        return out + [("road", (i, j), float(flow[i, j])) for _, i, j in roads[:self.trials]]
+
+    def _split(self, node, kind, subject, value):
         """Two smaller problems that together contain every plan of this one."""
-        if not isinstance(what, tuple):
-            f = math.floor(what)
+        f = math.floor(value)
+        if kind == "vehicles":
             return [replace(node, high=f, depth=node.depth + 1), replace(node, low=f + 1, depth=node.depth + 1)]
-        i, j = what
-        without = node.forbidden | {what}
+        if kind == "area":
+            rules = [(a, low, high) for a, low, high in node.areas]
+            at = next((k for k, rule in enumerate(rules) if rule[0] == subject), None)
+            need = sum(self.data.demand[j] for j in subject) / max(self.data.capacity, 1)
+            low, high = (max(1, math.ceil(need - 1e-9)), len(subject)) if at is None else rules[at][1:]
+            if at is None:
+                rules.append(None)
+                at = -1
+            parts = []
+            for new_low, new_high in ((low, f), (f + 1, high)):
+                rules[at] = (subject, new_low, new_high)
+                parts.append(replace(node, areas=tuple(rules), depth=node.depth + 1))
+            return parts
+        i, j = subject
+        without = node.forbidden | {subject}
         force = node.forbidden | {(p, q) for p, q in self.data.arcs if (p == i) != (q == j)}
         return [replace(node, forbidden=without, depth=node.depth + 1),
                 replace(node, forbidden=force, depth=node.depth + 1)]
@@ -300,34 +372,55 @@ class BranchPrice:
     def _best_split(self, node, values, bound):
         """Try the candidates on the routes already at hand and take the one that lifts both bounds most.
 
-        The trials reuse the finished master of this node: routes that break the new rule are switched off,
-        the linear program is solved again, and everything is switched back on.
+        The trials reuse the finished master of this node: a rule is added (or routes that break it are
+        switched off), the linear program is solved again, and the change is taken back.
         """
         options = self._candidates(values)
-        splits = [(what, self._split(node, what)) for what in options]
-        if not splits:
+        if not options:
             raise RuntimeError("the master solution is fractional but offers nothing to split on")
-        if len(splits) == 1:
-            return splits[0]
+        if len(options) == 1:
+            return options[0], self._split(node, *options[0])
         lp, routes = self.last_master
         room = max(self.best_cost - bound, 0.1)
+        users = {}                                          # road -> columns of the routes that use it
+        for r, c in routes.items():
+            for a in self.arcs_of[r]:
+                users.setdefault(a, []).append(c)
 
-        def lift(part):
-            if part.low > part.high:
-                return room
-            new = part.forbidden - node.forbidden
-            off = [c for r, c in routes.items() if new & self.arcs_of[r]] if new else []
-            self.trial_lps += 1
-            return min(max(lp.solve_restricted(off, self.n, part.low, part.high) - bound, 1e-3), room)
+        def trials(kind, subject, value):
+            """The two trial values, one after the other so that the second can be skipped."""
+            f = math.floor(value)
+            if kind == "vehicles":
+                yield lp.solve_restricted([], self.n, f + 1, max(node.high, f + 1))
+                yield lp.solve_restricted([], self.n, node.low, f) if node.low <= f else math.inf
+            elif kind == "area":
+                terms = {c: v for r, c in routes.items() if (v := self._visits(subject, r))}
+                yield lp.solve_with_row(terms, f + 1, len(subject))
+                yield lp.solve_with_row(terms, 1, f) if f >= 1 else math.inf
+            else:
+                for part in self._split(node, kind, subject, value):
+                    off = {c for a in part.forbidden - node.forbidden for c in users.get(a, ())}
+                    yield lp.solve_restricted(sorted(off), self.n, node.low, node.high)
 
-        return max(splits, key=lambda s: lift(s[1][0]) * lift(s[1][1]))
+        best, chosen = -1.0, None
+        for option in options:
+            score = 1.0
+            for k, value in enumerate(trials(*option)):
+                self.trial_lps += 1
+                score *= min(max(value - bound, 1e-3), room)
+                if k == 0 and score * room <= best:
+                    break                                   # cannot win any more
+            else:
+                if score > best:
+                    best, chosen = score, option
+        return chosen, self._split(node, *chosen)
 
     # ------------------------------------------------------------------ the whole search
 
     def solve(self):
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         deadline = None if self.time_limit is None else t0 + self.time_limit
-        left = lambda: 60.0 if deadline is None else min(60.0, max(1.0, deadline - time.perf_counter()))
+        left = lambda: 60.0 if deadline is None else min(60.0, max(1.0, deadline - time.process_time()))
         served = {r[1] for r in self.pool if len(r) == 3}
         if len(served) < self.n:
             return self._result("infeasible", math.inf, t0)
@@ -365,10 +458,10 @@ class BranchPrice:
             if self._closed(bound):
                 continue
             node = replace(self._drop_hopeless_roads(node, deadline), prices=self.prices, bound=bound)
-            what, parts = self._best_split(node, values, bound)
-            branches.append(f"road {what[0]}->{what[1]}" if isinstance(what, tuple) else "vehicles")
+            (kind, *_), parts = self._best_split(node, values, bound)
+            branches.append(kind)
             for part in parts:
-                if part.low <= part.high:
+                if part.low <= part.high and all(low <= high for _, low, high in part.areas):
                     counter += 1
                     heapq.heappush(open_nodes, (bound, counter, part))
         bound = min((b for b, _, _ in open_nodes), default=math.inf)
@@ -382,7 +475,7 @@ class BranchPrice:
         return out
 
     def _record_root(self, node, bound, values, t0):
-        self.root.update(bound=bound, values=values, seconds=time.perf_counter() - t0,
+        self.root.update(bound=bound, values=values, seconds=time.process_time() - t0,
                          columns=len(self.pool), lp_solves=self.lp_solves,
                          integral=bool(values) and all(abs(v - 1.0) < 1e-5 for v in values.values()),
                          elementary=bool(values) and all(len(set(r[1:-1])) == len(r) - 2 for r in values))
@@ -393,7 +486,7 @@ class BranchPrice:
                 "objective": None if self.best_routes is None else self.best_cost,
                 "bound": bound, "routes": self.best_routes, "root": self.root, "nodes": self.nodes,
                 "columns": len(self.pool), "lp_solves": self.lp_solves, "ip_solves": self.ip_solves,
-                "pricing": dict(self.pricer.stats), "seconds": time.perf_counter() - t0}
+                "pricing": dict(self.pricer.stats), "seconds": time.process_time() - t0}
 
 
 def solve_branch_price(inst, solver="highs", **options):

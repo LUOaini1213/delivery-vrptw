@@ -8,7 +8,8 @@ artifacts/colgen/<stage>.jsonl at once, so an interrupted run continues where it
     python scripts/run_colgen.py --stage bp25         # one stage
     python scripts/run_colgen.py --assemble           # only rebuild results/colgen.json from the pieces
 
-Times of COPT runs are not recorded (see the design document).
+The limit counts CPU seconds of the process, not the clock on the wall: the machine is shared, and other
+programs must not decide what counts as solved. Times of COPT runs are not recorded (see the design document).
 """
 from __future__ import annotations
 
@@ -29,7 +30,8 @@ from vrptw.solvers import THREADS, available_solvers, solver_version
 
 WORK = ROOT / "artifacts" / "colgen"
 OUT = ROOT / "results" / "colgen.json"
-LIMIT = 300.0
+LIMIT = 300.0            # CPU seconds per instance
+WALL = 3600.0            # safety net only
 ALNS_ITERS, SEEDS = 2000, [1, 2, 3, 4, 5]
 TYPE1 = [n for n in SOLOMON_NAMES if family(n) in ("C1", "R1", "RC1")]
 
@@ -55,21 +57,24 @@ def run_bp(name, n, solver, timed):
            "root_integral": root.get("integral"), "root_without_repeats": root.get("elementary"),
            "root_plan": None if root.get("plan") is None else round(root["plan"], 6), "root_columns": root.get("columns"),
            "nodes": r["nodes"], "columns": r["columns"], "master_solves": r["lp_solves"],
+           "trial_solves": search.trial_lps, "splits": {k: r["branches"].count(k) for k in ("vehicles", "area", "road")},
            "integer_masters": r["ip_solves"], "exact_pricing_calls": r["pricing"]["exact_calls"],
            "quick_pricing_calls": r["pricing"]["heuristic_calls"],
            "largest_memory": max(search.ng.size(i) for i in search.data.cust), "routes": r["routes"]}
     if timed:
-        rec.update(seconds=round(r["seconds"], 1), root_seconds=round(root["seconds"], 1) if root else None)
+        rec.update(cpu_seconds=round(r["seconds"], 1), root_cpu_seconds=round(root["seconds"], 1) if root else None)
     return rec
 
 
 def run_arc(name, n, solver="highs", integer=True):
     inst = load_truncated(name, n)
-    rec = {**base(name, n), "relaxation": round(solve_mip(inst, LIMIT, solver=solver, relaxation_only=True)["bound"], 6)}
+    rec = {**base(name, n), "relaxation": round(solve_mip(inst, WALL, solver=solver, relaxation_only=True)["bound"], 6)}
     if integer:
-        m = solve_mip(inst, LIMIT, solver=solver)
+        t0 = time.process_time()
+        m = solve_mip(inst, WALL, solver=solver, cpu_limit=LIMIT)
+        used = time.process_time() - t0
         rec.update(optimal=bool(m["optimal"]), bound=None if m["bound"] is None else round(m["bound"], 6),
-                   variables=m["n_vars"], rows=m["n_cons"], seconds=round(m["seconds"], 1), distance=None, vehicles=None)
+                   variables=m["n_vars"], rows=m["n_cons"], cpu_seconds=round(used, 1), distance=None, vehicles=None)
         if m["routes"] is not None:
             rec["distance"], rec["vehicles"] = audited(inst, m["routes"])
             rec["routes"] = m["routes"]
@@ -80,7 +85,7 @@ def run_two_solvers(name, n):
     inst = load_truncated(name, n)
     rec = {**base(name, n), "variables": None, "rows": None}
     for solver in ("highs", "copt"):
-        m = solve_mip(inst, LIMIT, solver=solver)
+        m = solve_mip(inst, WALL, solver=solver)
         rec.update(variables=m["n_vars"], rows=m["n_cons"])
         rec[solver] = {"optimal": bool(m["optimal"]), "distance": audited(inst, m["routes"])[0]}
     return rec
@@ -91,9 +96,9 @@ def run_alns(name, n):
     start = best_i1(inst)
     rec = {**base(name, n), "i1": audited(inst, start.as_lists())[0], "alns": []}
     for seed in SEEDS:
-        sol, info = solve(inst, start, iters=ALNS_ITERS, seed=seed)
+        sol, _ = solve(inst, start, iters=ALNS_ITERS, seed=seed)
         distance, vehicles = audited(inst, sol.as_lists())
-        rec["alns"].append({"seed": seed, "distance": distance, "vehicles": vehicles, "seconds": round(info["seconds"], 1)})
+        rec["alns"].append({"seed": seed, "distance": distance, "vehicles": vehicles})
     return rec
 
 
@@ -138,9 +143,9 @@ def run_stage(stage, machine):
 def assemble():
     doc = {"experiment": "column_generation", "design": "docs/DESIGN-column-generation.md",
            "convention": "distances and travel times truncated to one decimal; objective total distance",
-           "time_limit_seconds": LIMIT, "solver_threads": THREADS, "alns_iterations": ALNS_ITERS, "seeds": SEEDS,
-           "note": "Times of COPT runs are not recorded. One process at a time; other programs were running on "
-                   "the machine, so seconds are only indicative.", "stages": {}}
+           "cpu_limit_seconds": LIMIT, "solver_threads": THREADS, "alns_iterations": ALNS_ITERS, "seeds": SEEDS,
+           "note": "Times are CPU seconds of the process. Times of COPT runs are not recorded. Only one solver process "
+                   "ran at a time; ALNS and other programs were running beside it.", "stages": {}}
     for stage, (names, _) in STAGES.items():
         rows = finished(stage)
         missing = [n for n in names if n not in rows]

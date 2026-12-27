@@ -52,6 +52,16 @@ def test_integer_programs_match_enumeration(solver, seed):
     assert relaxed.fun <= best + 1e-6
 
 
+def test_cpu_limit_stops_the_arc_model_without_a_false_proof():
+    inst = load_truncated("R104", 25)
+    r = solve_mip(inst, solver="highs", cpu_limit=1.0)
+    assert not r["optimal"]                                # this instance takes minutes with the arc model
+    assert r["routes"] is None or r["objective"] >= 416.9 - 1e-6
+    assert r["bound"] is None or r["bound"] <= 416.9 + 1e-6
+    with pytest.raises(ValueError, match="cpu_limit"):
+        solve_mip(inst, cpu_limit=1.0)
+
+
 @pytest.mark.parametrize("solver", INSTALLED)
 def test_infeasible_program_is_status_2_without_a_vector(solver):
     r = solvers.solve_milp(solver, [1, 1], [[1, 1]], [5], [np.inf], [0, 0], [1, 1], [1, 1])
@@ -88,6 +98,10 @@ def test_trial_solves_answer_the_restricted_question_and_leave_the_master_unchan
     assert lp.solve_restricted([5], 3, 0, 3) == pytest.approx(48)         # without the pair (0, 2)
     assert lp.solve()[0] == pytest.approx(42)
     assert lp.solve_restricted([3, 4, 5], 3, 0, 2) == np.inf              # three single trips need three vehicles
+    assert lp.solve()[0] == pytest.approx(42)
+    assert lp.solve_with_row({0: 1, 1: 1, 2: 1}, 1, 3) == pytest.approx(48)   # at least one single trip
+    assert lp.solve()[0] == pytest.approx(42)
+    assert lp.solve_with_row({0: 1, 1: 1, 2: 1}, 4, 9) == np.inf
     assert lp.solve()[0] == pytest.approx(42)
 
 

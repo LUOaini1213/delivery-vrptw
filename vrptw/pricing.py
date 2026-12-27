@@ -220,7 +220,7 @@ class Pricer:
 
     # ------------------------------------------------------------------ entry points
 
-    def heuristic(self, pi, sigma, forbidden=frozenset(), max_routes=60, deadline=None):
+    def heuristic(self, pi, sigma, forbidden=frozenset(), max_routes=60, deadline=None, credit=None):
         """Quick searches for routes without repeated customers; an empty answer proves nothing.
 
         Labels remember everything, but dominance ignores the load and all remembered customers except a
@@ -229,30 +229,33 @@ class Pricer:
         for sets in self.quick:
             self.stats["heuristic_calls"] += 1
             found, parent, node, _ = self._sweep(self.data.forward, pi, -sigma, forbidden, sets, True, None,
-                                                 deadline, remember_all=True)
+                                                 deadline, credit, remember_all=True)
             if found:
                 return self._collect(found, parent, node, max_routes)
         return [], 0.0
 
-    def exact(self, pi, sigma, forbidden=frozenset(), max_routes=60, deadline=None):
-        """(routes, smallest reduced cost). No route is missed: an empty list proves that none is negative."""
+    def exact(self, pi, sigma, forbidden=frozenset(), max_routes=60, deadline=None, credit=None):
+        """(routes, smallest reduced cost). No route is missed: an empty list proves that none is negative.
+
+        credit[i][j], if given, is subtracted from the cost of road i -> j (prices of the area rules).
+        """
         self.stats["exact_calls"] += 1
         d = self.data
-        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.crude, False, None, deadline)[3]
-        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, ahead, deadline)[3]
-        found, parent, node, _ = self._sweep(d.forward, pi, -sigma, forbidden, self.ng, True, back, deadline)
+        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.crude, False, None, deadline, credit)[3]
+        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, ahead, deadline, credit)[3]
+        found, parent, node, _ = self._sweep(d.forward, pi, -sigma, forbidden, self.ng, True, back, deadline, credit)
         return self._collect(found, parent, node, max_routes)
 
-    def arc_bounds(self, pi, sigma, forbidden=frozenset(), deadline=None):
+    def arc_bounds(self, pi, sigma, forbidden=frozenset(), deadline=None, credit=None):
         """For every allowed road i -> j: no route that uses it has a reduced cost below this number."""
         d = self.data
-        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline)[3]
-        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline)[3]
+        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline, credit)[3]
+        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline, credit)[3]
         H, out = d.horizon, {}
         for i, j in d.arcs:
             if (i, j) in forbidden:
                 continue
-            c, t = d.cost[i][j], d.dur[i][j]
+            c, t = d.cost[i][j] - (credit[i][j] if credit else 0.0), d.dur[i][j]
             if i == 0:
                 out[i, j] = c - sigma + _lookup(back[j], H - max(d.ready[0] + t, d.ready[j]))
             elif j == 0:
@@ -264,7 +267,8 @@ class Pricer:
 
     # ------------------------------------------------------------------ one labelling sweep
 
-    def _sweep(self, way, pi, start_cost, forbidden, ng, use_load, bounds, deadline, remember_all=False):
+    def _sweep(self, way, pi, start_cost, forbidden, ng, use_load, bounds, deadline, credit=None,
+               remember_all=False):
         """Extend labels from the depot in one direction of time.
 
         way: forward or mirrored network. ng: memory sets. bounds: step functions from a sweep in the
@@ -291,6 +295,8 @@ class Pricer:
         for i, j, t, c in way.arcs:
             if ((i, j) if way is d.forward else (j, i)) in forbidden:
                 continue
+            if credit:
+                c -= credit[i][j] if way is d.forward else credit[j][i]
             if j == 0:
                 home[i] = (c, due[0] - t + TIME_TOL)
                 continue
@@ -339,7 +345,7 @@ class Pricer:
         for labels in slices:
             if not labels:
                 continue
-            if deadline is not None and time.perf_counter() > deadline:
+            if deadline is not None and time.process_time() >= deadline:
                 raise PricingTimeout
             labels.sort()
             for t, rc, lab, i, mem, q, idx in labels:

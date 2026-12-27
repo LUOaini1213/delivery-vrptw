@@ -80,10 +80,10 @@ def test_bound_formula_holds_for_every_plan_and_any_prices():
 def test_no_time_means_no_claim():
     """Out of time before the first bound: only the starting plan (I1 heuristic) is left, and no proof."""
     inst = load_truncated("R101", 25)
-    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9)
+    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=0.0)
     assert r["status"] == "time limit" and not r["optimal"] and r["bound"] == -np.inf
     assert evaluate(inst, r["routes"]).feasible and r["objective"] > 617.1
-    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9, start_routes=False)
+    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=0.0, start_routes=False)
     assert r["routes"] is None and r["objective"] is None and not r["optimal"]
 
 
@@ -150,20 +150,30 @@ def test_the_two_parts_of_a_split_cover_every_plan_exactly_once():
 
     def inside(plan, node):
         arcs = {a for r in plan for a in zip(r[:-1], r[1:])}
-        return node.low <= len(plan) <= node.high and not arcs & node.forbidden
+        visits = lambda area: sum(i not in area and j in area for i, j in
+                                  [a for r in plan for a in zip(r[:-1], r[1:])])
+        return (node.low <= len(plan) <= node.high and not arcs & node.forbidden
+                and all(low <= visits(area) <= high for area, low, high in node.areas))
 
     root = Node(frozenset(), 1, 5)
     pair = next(r for r in routes if len(r) == 4)
-    by_count = solver._candidates({pair: 0.5, routes[0]: 1.0})
-    by_road = solver._candidates({pair: 0.5, routes[0]: 1.0, routes[1]: 0.5})
-    assert by_count == [1.5, pair[1:3]] and by_road == [pair[1:3]]
-    used = set()
-    for parts in (solver._split(root, by_count[0]), solver._split(root, by_road[0])):
+    kinds = {kind for kind, _, _ in solver._candidates({pair: 0.5, routes[0]: 1.0})}
+    assert "vehicles" in kinds and "road" in kinds
+    areas = [a for a in solver.areas if len(a) in (2, 3)]
+    options = [("vehicles", None, 2.5), ("road", pair[1:3], 0.5), *(("area", a, 1.5) for a in areas)]
+    for option in options:
+        parts = solver._split(root, *option)
+        sides = set()
         for plan in plans:
             where = [inside(plan, p) for p in parts]
-            assert sum(where) == 1, plan
-            used.add((parts[0].high, where[0]))
-    assert len(used) >= 3
+            assert sum(where) == 1, (option, plan)
+            sides.add(where[0])
+        if option[0] != "area":
+            assert sides == {True, False}
+    # splitting an area again only narrows its rule
+    once = solver._split(root, "area", areas[0], 1.5)[1]
+    again = solver._split(once, "area", areas[0], 2.5) if len(areas[0]) > 2 else [once]
+    assert len(once.areas) == 1 and all(len(p.areas) == 1 and p.areas[0][1] >= 2 for p in again)
 
 
 @pytest.mark.parametrize("solver", SOLVERS)

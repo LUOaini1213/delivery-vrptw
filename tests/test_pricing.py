@@ -88,6 +88,24 @@ def test_forbidden_roads_are_never_used_and_nothing_else_is_lost(seed):
         assert all(not forbidden & set(zip(r[:-1], r[1:])) for _, r in quick)
 
 
+@pytest.mark.parametrize("seed", range(6))
+def test_road_credits_are_part_of_the_reduced_cost(seed):
+    """Prices of area rules arrive as credits on roads; the enumeration simply subtracts them."""
+    inst = small_instance(seed, n=5, capacity=9)
+    pi, sigma = random_prices(inst, seed)
+    rng = np.random.default_rng(seed)
+    credit = np.where(rng.random((6, 6)) < 0.3, rng.uniform(-6, 12, (6, 6)).round(2), 0.0)
+    full = lambda r: reduced_cost(inst, r, pi, sigma) - sum(credit[i][j] for i, j in zip(r[:-1], r[1:]))
+    routes = all_routes(inst)
+    pricer = elementary_pricer(inst)
+    found, least = pricer.exact(pi, sigma, credit=credit.tolist())
+    assert least == pytest.approx(min(0.0, min(map(full, routes))), abs=1e-6)
+    for rc, r in found + pricer.heuristic(pi, sigma, credit=credit.tolist())[0]:
+        assert rc == pytest.approx(full(r), abs=1e-9)
+    bounds = pricer.arc_bounds(pi, sigma, credit=credit.tolist())
+    assert all(bounds[a] <= full(r) + 1e-9 for r in routes for a in zip(r[:-1], r[1:]))
+
+
 def ng_walks(inst, masks):
     """Every route allowed when customer i only remembers the set masks[i] (repeats possible).
 
