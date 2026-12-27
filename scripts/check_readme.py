@@ -400,8 +400,8 @@ def block_replay(d):
     sol = ", ".join(f"{n}" for n, _ in rc.SOLOMON_RUNS)
     seeds = sorted({s for _, s in rc.SOLOMON_RUNS})
     roll = len(rc.SIM_ROLLING_SCENARIOS)
-    return (f"**Evidence.** The tables are generated from `results/*.json`, produced at commit `24d7d0f`; the code has "
-            "been fixed since (see the revision notes near the end). `python scripts/replay_check.py --check`, run in CI "
+    return (f"**Evidence.** The tables of sections 1a, 1b, 2 and 3 are generated from `results/*.json` files produced at commit "
+            "`24d7d0f` (section 1c names its own commits); the code has been fixed since (see the revision notes near the end). `python scripts/replay_check.py --check`, run in CI "
             "on every push under both the latest and the locked dependency versions, reruns a fixed subset of the stored "
             "runs with the current code and requires every stored route to be identical and every compared value to match at "
             "stored precision: "
