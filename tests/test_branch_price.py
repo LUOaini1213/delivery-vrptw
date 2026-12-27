@@ -1,6 +1,5 @@
 """Column generation and branch and price: bounds, optima, and honest statuses."""
 import dataclasses
-import itertools
 
 import numpy as np
 import pytest
@@ -18,6 +17,24 @@ from vrptw.solvers import available_solvers
 from test_pricing import small_instance
 
 SOLVERS = available_solvers()
+
+
+def all_plans(routes, n):
+    """Every way to serve customers 1..n exactly once with the given routes."""
+    out = []
+
+    def extend(plan, served):
+        if len(served) == n:
+            out.append(plan)
+            return
+        first = min(set(range(1, n + 1)) - served)
+        for r in routes:
+            stops = set(r[1:-1])
+            if first in stops and not stops & served:
+                extend((*plan, r), served | stops)
+
+    extend((), frozenset())
+    return out
 
 
 def check(inst, result):
@@ -58,12 +75,7 @@ def test_bound_formula_holds_for_every_plan_and_any_prices():
     from test_pricing import all_routes, elementary_pricer, random_prices
     inst = small_instance(4, n=4, capacity=7, width=80.0)
     routes = all_routes(inst)
-    plans = []
-    for k in range(1, 5):
-        for combo in itertools.combinations(routes, k):
-            seen = [j for r in combo for j in r[1:-1]]
-            if len(seen) == len(set(seen)) == 4:
-                plans.append((k, evaluate(inst, combo).cost))
+    plans = [(len(plan), evaluate(inst, plan).cost) for plan in all_plans(routes, 4)]
     assert len(plans) > 10
     tight = 0
     for seed in range(12):
@@ -140,12 +152,7 @@ def test_the_two_parts_of_a_split_cover_every_plan_exactly_once():
     solver = BranchPrice(inst)
     from test_pricing import all_routes
     routes = all_routes(inst)
-    plans = []
-    for k in range(1, 6):
-        for combo in itertools.combinations(routes, k):
-            seen = [j for r in combo for j in r[1:-1]]
-            if len(seen) == len(set(seen)) == 5:
-                plans.append(combo)
+    plans = all_plans(routes, 5)
     assert len(plans) > 20
 
     def inside(plan, node):
@@ -280,3 +287,25 @@ def test_settings_are_those_stated_in_the_readme():
     s = BranchPrice(load_truncated("R208", 25))
     assert s.ng.max_size == 13 and {s.ng.size(i) for i in s.data.cust} == {10}
     assert {len(a) for a in s.areas} == set(range(2, 13)) and s.trials == 60
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_area_rules_give_a_valid_and_sharper_bound(seed):
+    """Every plan that obeys "vehicles enter this area at most / at least k times" costs at least the bound of that part."""
+    from test_pricing import all_routes
+    inst = small_instance(20 + seed, n=5, capacity=9, width=80.0)
+    routes = all_routes(inst)
+    plans = [(evaluate(inst, plan).cost, plan) for plan in all_plans(routes, 5)]
+    entries = lambda area, plan: sum(i not in area and j in area for r in plan for i, j in zip(r[:-1], r[1:]))
+    s = BranchPrice(inst)
+    free, _ = s.column_generation(Node(frozenset(), 1, s.fleet), stop_at_incumbent=False)
+    assert s._visits(frozenset({1, 2}), (0, 1, 2, 3, 0)) == 1 and s._visits(frozenset({1, 3}), (0, 1, 2, 3, 0)) == 2
+    sharper = 0
+    for area in s.areas:
+        for low, high in ((1, 1), (2, len(area))):
+            best = min((c for c, plan in plans if low <= entries(area, plan) <= high), default=np.inf)
+            bound, _ = s.column_generation(Node(frozenset(), 1, s.fleet, ((area, low, high),)), stop_at_incumbent=False)
+            assert bound <= best + 1e-6, (sorted(area), low, high)
+            assert bound >= free - 1e-6
+            sharper += np.isfinite(best) and bound > free + 1e-3
+    assert sharper >= 3
