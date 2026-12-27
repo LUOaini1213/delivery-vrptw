@@ -1,8 +1,11 @@
 """Truncated distances and the table of published optima."""
+import hashlib
+import json
+
 import numpy as np
 import pytest
 
-from vrptw.instance import SOLOMON_NAMES, load_solomon
+from vrptw.instance import DATA_DIR, SOLOMON_NAMES, load_solomon
 from vrptw.optima import load_truncated, published, truncate
 
 
@@ -33,6 +36,12 @@ def test_the_two_literature_sources_differ_only_where_the_readme_says_so():
     differ = {(n, name) for n in (25, 50) for name, row in published(n).items()
               if row["optimum"] != row.get("second_source")}
     assert differ == {(25, "RC208"), (50, "R207"), (50, "R208"), (50, "RC204"), (50, "RC208")}
+
+
+def test_the_table_is_covered_by_the_data_hashes():
+    manifest = json.loads((DATA_DIR / "MANIFEST.json").read_text(encoding="utf-8"))["files"]
+    name = "optima/solomon_25_50_optima.json"
+    assert manifest[name] == hashlib.sha256((DATA_DIR / name).read_bytes()).hexdigest()
 
 
 def test_unknown_size_is_an_error():

@@ -30,6 +30,10 @@ PAGE = "https://www.sintef.no/projectweb/top/vrptw/solomon-benchmark/100-custome
 ZIP = "https://www.sintef.no/globalassets/project/top/vrptw/solomon/solomon-100.zip"
 
 
+# not downloaded by this script: typed from two publications, whose addresses and hashes are inside the file
+TYPED = ["optima/solomon_25_50_optima.json"]
+
+
 def sha256(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
@@ -76,6 +80,8 @@ def download() -> None:
         out = DATA / "bks" / "solutions" / f"{name}.txt"
         out.write_bytes(b)
         files[f"bks/solutions/{out.name}"] = sha256(b)
+    for name in TYPED:
+        files[name] = sha256((DATA / name).read_bytes())
     write_bks(bks)
     manifest = {"source_page": PAGE, "zip_url": ZIP, "zip_sha256": sha256(zb),
                 "retrieved": "2026-09-27", "files": dict(sorted(files.items()))}

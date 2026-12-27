@@ -69,8 +69,13 @@ jobs:
           VRPTW_REQUIRE_COPT: "1"
         run: python -m pytest -q tests/test_solvers.py tests/test_branch_price.py tests/test_colgen_results.py
   mutations:
+    # all mutants run on every push, split into three parallel parts so that none comes near the time limit
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -80,9 +85,9 @@ jobs:
       - name: mutation harness self-checks
         run: python scripts/mutation_check.py --self-test
       - name: actual assertion failures required
-        run: python scripts/mutation_check.py --workers 2 --timeout 400 --output-dir artifacts/mutations
+        run: python scripts/mutation_check.py --workers 2 --timeout 400 --part ${{ matrix.part }}/3 --output-dir artifacts/mutations
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: vrptw-mutations
+          name: vrptw-mutations-${{ matrix.part }}
           path: artifacts/

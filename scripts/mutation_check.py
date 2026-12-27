@@ -145,8 +145,10 @@ MUTANTS = [
      "return float(np.sum(pi)) + max(low * m, high * m)", "bound: takes the wrong end of the vehicle range"),
     ("M51", "vrptw/branch_price.py", "    m = sigma + min(min_rc, 0.0)\n", "    m = sigma\n",
      "bound: pretends that no attractive route is left"),
-    ("M52", "vrptw/branch_price.py", "return math.ceil(bound / self.step - 1e-5) * self.step",
+    ("M52", "vrptw/branch_price.py", "return math.ceil(bound / self.step - STEP_SLACK) * self.step",
      "return math.ceil(bound / self.step + 1.0) * self.step", "bound: rounds up one step too far"),
+    ("M69", "vrptw/branch_price.py", "STEP_SLACK = 1e-3", "STEP_SLACK = 1e-5",
+     "bound: the tolerance of the pricing step can lift it by a whole step"),
     ("M53", "vrptw/branch_price.py", "return self._round(bound) >= self.best_cost - 1e-6",
      "return self._round(bound) >= self.best_cost - 5.0", "search: gives up on parts that can still hold a better plan"),
     ("M54", "vrptw/branch_price.py", "replace(node, low=f + 1, depth=node.depth + 1)", "replace(node, low=f + 2, depth=node.depth + 1)",
@@ -409,6 +411,7 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=900)
     ap.add_argument("--only", nargs="+")
+    ap.add_argument("--part", metavar="K/N", help="run only every N-th mutant, starting with the K-th (to split a run)")
     ap.add_argument("--tests", nargs="+", default=["tests"],
                     help="test files to run instead of the whole suite; a defect they catch is caught by the suite too")
     ap.add_argument("--output-dir", type=Path)
@@ -426,6 +429,14 @@ def main(argv=None):
             ap.error("--self-test cannot be combined with --only or --output-dir")
         return self_test(a.timeout)
     mutants = [m for m in MUTANTS if a.only is None or m[0] in a.only]
+    if a.part is not None:
+        try:
+            part, parts = (int(v) for v in a.part.split("/"))
+        except ValueError:
+            ap.error("--part must look like 1/3")
+        if not 1 <= part <= parts:
+            ap.error("--part K/N needs 1 <= K <= N")
+        mutants = mutants[part - 1::parts]
     if not mutants:
         ap.error("no mutants selected")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")

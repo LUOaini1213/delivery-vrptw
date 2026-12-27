@@ -322,6 +322,23 @@ def test_stopped_selection_reports_unrun_ids_and_cannot_pass(harness, toy, monke
     assert not (output / "T02").exists()
 
 
+def test_parts_of_a_split_run_cover_every_mutant_once(harness, toy, monkeypatch, tmp_path):
+    monkeypatch.setattr(harness, "MUTANTS", [(f"T{k:02d}", "vrptw/subject.py", "VALUE = 1", f"VALUE = {k}", "toy")
+                                             for k in range(2, 9)])
+    monkeypatch.setattr(harness, "EQUIVALENT", ("M00", "vrptw/subject.py", "VALUE = 1", "VALUE = 1 # same", "equivalent"))
+    seen = []
+    for k in (1, 2, 3):
+        output = tmp_path / f"part{k}"
+        assert harness.main(["--preflight", "--part", f"{k}/3", "--output-dir", str(output)]) == 0
+        report = json.loads((output / "mutation.json").read_text(encoding="utf-8"))
+        assert report["partial"]
+        seen += report["selected_ids"]
+    assert sorted(seen) == [f"T{k:02d}" for k in range(2, 9)]
+    for bad in ("0/3", "4/3", "x", "2"):
+        with pytest.raises(SystemExit):
+            harness.main(["--preflight", "--part", bad, "--output-dir", str(tmp_path / "bad")])
+
+
 def test_child_process_forces_utf8_even_with_an_ascii_parent(harness, toy, monkeypatch):
     monkeypatch.setenv("PYTHONIOENCODING", "ascii")
     monkeypatch.setenv("PYTHONUTF8", "0")

@@ -82,13 +82,13 @@ def test_heuristic_plans_are_never_shorter_than_the_optimum():
             assert len(r["alns"]) == 5 and all(a["distance"] >= optimum - 1e-6 for a in r["alns"])
 
 
-def test_both_solvers_agree_and_no_copt_time_is_stored():
+def test_both_solvers_agree_and_only_values_of_copt_runs_are_stored():
     for name, r in STAGE["solvers10"].items():
         assert r["highs"]["optimal"] and r["copt"]["optimal"]
         assert r["highs"]["distance"] == pytest.approx(r["copt"]["distance"], abs=1e-6), name
         assert not any("second" in k for k in (*r, *r["copt"], *r["highs"]))
     for name, r in STAGE["bp25_copt"].items():
-        assert not any("second" in k for k in r)
+        assert set(r) == {"instance", "family", "n", "status", "optimal", "distance", "vehicles", "bound", "root_bound", "routes"}
         if r["optimal"] and STAGE["bp25"][name]["optimal"]:
             assert r["distance"] == pytest.approx(STAGE["bp25"][name]["distance"], abs=1e-6), name
 

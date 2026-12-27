@@ -9,7 +9,8 @@ artifacts/colgen/<stage>.jsonl at once, so an interrupted run continues where it
     python scripts/run_colgen.py --assemble           # only rebuild results/colgen.json from the pieces
 
 The limit counts CPU seconds of the process, not the clock on the wall: the machine is shared, and other
-programs must not decide what counts as solved. Times of COPT runs are not recorded (see the design document).
+programs must not decide what counts as solved. For COPT runs only values are recorded, neither times nor
+counts of work (see the design document).
 """
 from __future__ import annotations
 
@@ -53,16 +54,17 @@ def run_bp(name, n, solver, timed):
     root = r["root"]
     distance, vehicles = audited(inst, r["routes"])
     rec = {**base(name, n), "status": r["status"], "optimal": r["optimal"], "distance": distance,
-           "vehicles": vehicles, "bound": round(r["bound"], 6), "root_bound": round(root["bound"], 6) if root else None,
-           "root_integral": root.get("integral"), "root_without_repeats": root.get("elementary"),
+           "vehicles": vehicles, "bound": round(r["bound"], 6), "root_bound": round(root["bound"], 6) if root else None}
+    if not timed:            # a cross-check of values only: nothing that measures how much work the solver needed
+        return {**rec, "routes": r["routes"]}
+    rec.update({"root_integral": root.get("integral"), "root_without_repeats": root.get("elementary"),
            "root_plan": None if root.get("plan") is None else round(root["plan"], 6), "root_columns": root.get("columns"),
            "nodes": r["nodes"], "columns": r["columns"], "master_solves": r["lp_solves"],
            "trial_solves": search.trial_lps, "splits": {k: r["branches"].count(k) for k in ("vehicles", "area", "road")},
            "integer_masters": r["ip_solves"], "exact_pricing_calls": r["pricing"]["exact_calls"],
            "quick_pricing_calls": r["pricing"]["heuristic_calls"],
-           "largest_memory": max(search.ng.size(i) for i in search.data.cust), "routes": r["routes"]}
-    if timed:
-        rec.update(cpu_seconds=round(r["seconds"], 1), root_cpu_seconds=round(root["seconds"], 1) if root else None)
+           "largest_memory": max(search.ng.size(i) for i in search.data.cust), "routes": r["routes"],
+           "cpu_seconds": round(r["seconds"], 1), "root_cpu_seconds": round(root["seconds"], 1) if root else None})
     return rec
 
 
@@ -144,7 +146,7 @@ def assemble():
     doc = {"experiment": "column_generation", "design": "docs/DESIGN-column-generation.md",
            "convention": "distances and travel times truncated to one decimal; objective total distance",
            "cpu_limit_seconds": LIMIT, "solver_threads": THREADS, "alns_iterations": ALNS_ITERS, "seeds": SEEDS,
-           "note": "Times are CPU seconds of the process. Times of COPT runs are not recorded. Only one solver process "
+           "note": "Times are CPU seconds of the process. Of the COPT runs only values are recorded. Only one solver process "
                    "ran at a time; ALNS and other programs were running beside it.", "stages": {}}
     for stage, (names, _) in STAGES.items():
         rows = finished(stage)

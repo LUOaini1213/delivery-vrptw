@@ -388,7 +388,7 @@ def block_en_findings(_):
 def block_mutation(d):
     from mutation_check import MUTANTS
     return (f"当前变异框架（`scripts/mutation_check.py`）有 {len(MUTANTS)} 个故意植入的缺陷；CI 的 `mutations` 作业每次 push "
-            "都在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。"
+            "都分成 3 份、在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。"
             f"历史记录（`24d7d0f` 的旧框架）：{d['killed']}/{d['total']} 被检出，"
             "见 [docs/history/MUTATION-24d7d0f.md](docs/history/MUTATION-24d7d0f.md)，不代表当前代码。")
 

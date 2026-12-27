@@ -36,6 +36,10 @@ from .solvers import COPT_FREE_LIMIT, make_master, solve_milp
 
 LP_EPS = 1e-6
 MAX_TABLE = 2 ** 17
+# "No attractive route left" still allows every route a reduced cost of up to -RC_EPS, so a bound can be too high
+# by RC_EPS per vehicle: 25 vehicles, 2.5e-5. Before rounding up to the next multiple of cost_step, this share
+# of a step is therefore given away (with a step of 0.1: 1e-4, four times the possible error).
+STEP_SLACK = 1e-3
 MAX_IP_COLUMNS = COPT_FREE_LIMIT - 100    # the integer master must fit the size-limited COPT
 
 
@@ -61,6 +65,7 @@ class BranchPrice:
     def __init__(self, inst, solver="highs", ng_size=10, ng_max=None, cost_step=None, time_limit=None,
                  max_routes_per_call=60, node_limit=None, trace=None, start_routes=True, trials=60, area_size=12):
         """cost_step: if every route cost is a multiple of this number, bounds are rounded up to it.
+        Without it "optimal" means optimal up to about RC_EPS per vehicle.
 
         time_limit counts the seconds this process really computed (CPU time), not the clock on the wall:
         other programs on the machine must not decide what counts as solved.
@@ -138,7 +143,7 @@ class BranchPrice:
         """Round a bound up to the next possible plan cost."""
         if self.step is None or not math.isfinite(bound):
             return bound
-        return math.ceil(bound / self.step - 1e-5) * self.step
+        return math.ceil(bound / self.step - STEP_SLACK) * self.step
 
     def _closed(self, bound):
         """Nothing better than the incumbent can be below this node."""

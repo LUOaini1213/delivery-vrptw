@@ -65,6 +65,10 @@ def test_bounds_are_rounded_up_only_to_possible_plan_lengths():
     assert s._round(191.23) == pytest.approx(191.3)
     assert s._round(191.3) == pytest.approx(191.3)
     assert s._round(191.3000001) == pytest.approx(191.3)      # solver noise is not a reason to go up a step
+    # every vehicle may hide a reduced cost of RC_EPS; a full fleet of them must not lift the bound by a step
+    fleet = load_truncated("C101", 50).max_vehicles
+    assert fleet == 25 and s._round(191.3 + 2 * fleet * bp.RC_EPS) == pytest.approx(191.3)
+    assert s._round(191.301) == pytest.approx(191.4)          # but a real excess does
     assert BranchPrice(load_truncated("C101", 10))._round(191.23) == 191.23
     with pytest.raises(ValueError, match="cost_step"):
         BranchPrice(load_solomon("C101", 10), cost_step=0.1)  # double-precision lengths have no such step
