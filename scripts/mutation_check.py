@@ -305,7 +305,8 @@ def run_tests(workdir: Path, timeout: float, output_dir: Path, *, tests="tests",
                PYTHONPYCACHEPREFIX=str(output_dir / "pycache"), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
                PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     command = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-               f"--junitxml={report}", str(tests)]
+               f"--junitxml={report}", *([tests] if isinstance(tests, (str, Path)) else tests)]
+    command = [str(part) for part in command]
     if fail_fast:
         command.append("-x")
     try:
@@ -323,7 +324,7 @@ def run_tests(workdir: Path, timeout: float, output_dir: Path, *, tests="tests",
     return verdict
 
 
-def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=None, excluded_paths=()):
+def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=None, excluded_paths=(), tests="tests"):
     root = Path(root or ROOT).resolve()
     mid, filename, _, _, desc = m
     started = time.monotonic()
@@ -343,7 +344,7 @@ def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=No
                 result.update(original_sha256=hashlib.sha256(raw).hexdigest(),
                               mutated_sha256=hashlib.sha256(changed).hexdigest())
                 path.write_bytes(changed)
-            verdict = run_tests(workdir, timeout, evidence_dir, fail_fast=mid not in {"BASE", "M00"})
+            verdict = run_tests(workdir, timeout, evidence_dir, tests=tests, fail_fast=mid not in {"BASE", "M00"})
             if (expected_identities is not None and verdict["status"] == "survived"
                     and verdict["identities"] != expected_identities):
                 raise HarnessError("passing test identities differ from the baseline; not a valid survivor")
@@ -378,7 +379,7 @@ def save_report(directory: Path, report):
     temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(target)
     lines = ["# Mutation testing", "", f"Outcome: **{report['outcome']}**; exit code {report['exit_code']}.",
-             "Full pytest suite in fresh copies. Only actual JUnit test failures count as kills.",
+             f"Suite: {report['suite']}, run in fresh copies. Only actual JUnit test failures count as kills.",
              "Skipped/missing tests, collection/setup errors, timeouts and report disagreement are errors.",
              "Baseline and equivalent controls must pass with identical test identities.", "",
              f"Selected mutants: {len(report['selected_ids'])}; killed: {report['killed']}.",
@@ -408,6 +409,8 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=900)
     ap.add_argument("--only", nargs="+")
+    ap.add_argument("--tests", nargs="+", default=["tests"],
+                    help="test files to run instead of the whole suite; a defect they catch is caught by the suite too")
     ap.add_argument("--output-dir", type=Path)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--self-test", action="store_true")
@@ -435,7 +438,7 @@ def main(argv=None):
               "python": sys.version, "executable": sys.executable, "source_root": str(ROOT.resolve()),
               "output_dir": str(output_dir), "selected_ids": [m[0] for m in mutants],
               "partial": len(mutants) != len(MUTANTS), "workers": a.workers, "timeout": a.timeout,
-              "suite": "tests (all tests; no deselection)", "baseline": None, "equivalent": None,
+              "suite": ("tests (all tests; no deselection)" if a.tests == ["tests"] else "only " + " ".join(a.tests)), "baseline": None, "equivalent": None,
               "mutants": [], "killed": 0, "total": len(mutants), "history": HISTORY,
               "completed": 0, "incomplete": True, "unrun_ids": [m[0] for m in mutants],
               "outcome": "error", "exit_code": 2}
@@ -446,13 +449,13 @@ def main(argv=None):
         if a.preflight:
             report.update(outcome="preflight_passed", exit_code=0)
         else:
-            base = run_mutant(BASELINE, a.timeout, output_dir=output_dir / "BASE", excluded_paths=[output_dir])
+            base = run_mutant(BASELINE, a.timeout, output_dir=output_dir / "BASE", excluded_paths=[output_dir], tests=a.tests)
             report["baseline"] = base
             print("baseline:", base["status"], base["detail"], flush=True)
             if base["status"] != "survived":
                 raise HarnessError("unmodified baseline must pass without skips")
             equivalent = run_mutant(EQUIVALENT, a.timeout, output_dir=output_dir / "M00",
-                                    expected_identities=base["identities"], excluded_paths=[output_dir])
+                                    expected_identities=base["identities"], excluded_paths=[output_dir], tests=a.tests)
             report["equivalent"] = equivalent
             print("equivalent mutant:", equivalent["status"], equivalent["detail"], flush=True)
             if equivalent["status"] != "survived":
@@ -460,7 +463,7 @@ def main(argv=None):
             results = run_batches(mutants, a.workers,
                                   lambda m: run_mutant(m, a.timeout, output_dir=output_dir / m[0],
                                                        expected_identities=base["identities"],
-                                                       excluded_paths=[output_dir]))
+                                                       excluded_paths=[output_dir], tests=a.tests))
             for result in results:
                 report["mutants"].append(result)
                 print(result["id"], result["status"], result["detail"], flush=True)
