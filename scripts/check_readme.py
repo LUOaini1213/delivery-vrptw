@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 
 import numpy as np
+import readme_colgen
 from common import RESULTS, ROOT
 
 README = ROOT / "README.md"
@@ -375,6 +377,9 @@ def block_en_findings(_):
                    f"{S['robust30']['on_time'] * 100:.1f}% (ALNS with 15% / 30% buffers). Hourly rolling re-planning vs the "
                    f"30% buffer: {ot[0] * 100:+.1f} pp on-time (95% CI {ot[1] * 100:+.1f} to {ot[2] * 100:+.1f}), i.e. "
                    + ("no clear gain." if ot[1] < 0 < ot[2] else "see tables."))
+    cg = load("colgen.json")
+    if cg:
+        out.append(readme_colgen.block_en(cg))
     return "\n".join(out)
 
 
@@ -411,8 +416,9 @@ def block_replay(d):
 
 
 def count_tests():
+    # COPT is optional: count what every machine has, so that the number does not depend on it
     p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True, text=True, env={**os.environ, "VRPTW_NO_COPT": "1"})
     m = re.search(r"(\d+) tests? collected", p.stdout)
     if not m:
         raise SystemExit("could not count tests:\n" + p.stdout[-2000:])
@@ -420,7 +426,7 @@ def count_tests():
 
 
 def block_tests(_):
-    return f"`python -m pytest -q` 共 {count_tests()} 个测试。"
+    return f"`python -m pytest -q` 共 {count_tests()} 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍）。"
 
 
 def block_machine(_):
@@ -453,6 +459,7 @@ BLOCKS = {
     "tests": (None, block_tests),
     "en_findings": (None, block_en_findings),
     "machine": (None, block_machine),
+    **readme_colgen.BLOCKS,
 }
 
 

@@ -3,7 +3,11 @@
 VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solomon benchmark, and a stochastic simulation of dispatch policies.
 带时间窗与电量约束的末端配送路径规划：精确 MIP 与 ALNS 对照、Solomon 基准对标、无人机能耗变体、随机仿真下的策略评估。
 
-**Built.** An independent feasibility checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 heuristic, an ALNS, a 2-index MIP checked against brute force, and a seeded discrete-event simulator with paired bootstrap CIs.
+<!-- BEGIN:cg_lead -->
+最近加入的部分：用列生成（一条路线当作一个变量，边算边添路线）求解同一个问题。25 个客户的 56 个公开算例，计算时间上限相同（每个 300 秒），原来的整数规划证明最优 40 个，列生成证明 56 个，其中 56 个与文献公布的最优值相同。最大的局限：程序是纯 Python，50 个客户只做了时间窗窄的 29 个，证明了 28 个；时间窗宽的 50 客户算例没有做。详见[下文](#1c-列生成把一条路线当作一个变量)。
+<!-- END:cg_lead -->
+
+**Built.** An independent feasibility checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 heuristic, an ALNS, a 2-index MIP checked against brute force, column generation with branch and price, and a seeded discrete-event simulator with paired bootstrap CIs.
 
 **Found.**
 
@@ -12,6 +16,7 @@ VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solom
 - 56 Solomon 100-customer instances, 10000 ALNS iterations x 3 seeds: 413 vehicles in total vs 405 for the best-known solutions; on the 48 instances with the BKS fleet size the best run is 1.97% longer on average.
 - Drone variant (60 orders, 2 depots): ALNS changes planned energy by -4.9% on average vs Solomon I1 (fleet size is not in its objective).
 - Simulation (1000 paired scenarios): on-time rate 90.4% (I1 plan), 91.1% (ALNS plan), 95.6% / 97.9% (ALNS with 15% / 30% buffers). Hourly rolling re-planning vs the 30% buffer: +0.4 pp on-time (95% CI -0.1 to +0.9), i.e. no clear gain.
+- Column generation with branch and price (first 25 customers, distances truncated to one decimal, 300 CPU seconds per instance): 56/56 optima proven against 40/56 for the arc-based MIP, 56 of them equal to the published optimum; the root bound is 0.44% below the optimum on average against 19.7%. With 50 customers, narrow windows only: 28/29 proven.
 <!-- END:en_findings -->
 
 **Limits.** A portfolio/learning project, not a production dispatcher and not a state-of-the-art solver; the drone instances and energy parameters are synthetic and not calibrated to any real aircraft; the MIP proves optima only on small instances.
@@ -20,14 +25,14 @@ VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solom
 **Evidence.** The tables are generated from `results/*.json`, produced at commit `24d7d0f`; the code has been fixed since (see the revision notes near the end). `python scripts/replay_check.py --check`, run in CI on every push under both the latest and the locked dependency versions, reruns a fixed subset of the stored runs with the current code and requires every stored route to be identical and every compared value to match at stored precision: the MIP optimum, I1 and ALNS seed 1 (1000 iterations) on the first 10 customers of C101, C201, R101, R201, RC101, RC201; Solomon R101, C201 (seed 1, 10000 ALNS iterations each); the I1 baseline of all 5 drone instances; drone instance 1's ALNS plan and its 4 simulation plans; 200 static scenarios x 4 policies (9 metrics each); 4 rolling re-planning scenarios. The remaining stored runs are not replayed (a full rerun takes hours).
 <!-- END:replay -->
 
-> Personal open-source project (Sept 2026); synthetic drone data, public Solomon benchmarks. 个人开源项目（2026 年 9 月）。
+> Personal open-source project (Sept 2026, column generation added Dec 2026); synthetic drone data, public Solomon benchmarks. 个人开源项目（2026 年 9 月，列生成部分 2026 年 12 月加入）。
 > README 里的数字都由 `scripts/check_readme.py` 从 `results/*.json` 生成（CI 里 `--check` 不一致就失败）。
 
 ## Verify in three commands / 三条命令验证
 
 ```bash
-pip install -r requirements.txt          # Python 3.11 or 3.12; numpy, scipy (>=1.17, ships HiGHS), pytest
-python -m pytest -q                      # unit tests + README/results consistency (about 1.5 min)
+pip install -r requirements.txt          # Python 3.11 or 3.12; numpy, scipy (>=1.17, ships HiGHS), highspy, pytest
+python -m pytest -q                      # unit tests + README/results consistency (about 3 min)
 python scripts/replay_check.py --check   # rerun a fixed subset of the stored runs, require an exact match (a few minutes)
 ```
 
@@ -37,7 +42,7 @@ versions. The full test suite needs `requirements.txt` (scipy >= 1.17): with sci
 presolve wrongly reports one feasible energy-objective test MIP infeasible.
 
 <!-- BEGIN:tests -->
-`python -m pytest -q` 共 392 个测试。
+`python -m pytest -q` 共 556 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍）。
 <!-- END:tests -->
 
 更多检查（不覆盖存储结果）：
@@ -56,7 +61,7 @@ python scripts/mutation_check.py --workers 2 --timeout 180 --output-dir artifact
 `results/history/mutation-24d7d0f.json` 只作历史记录，当前验收看新运行目录中的报告。
 
 完整重跑（本地，数小时）：`python scripts/run_small.py`、`python scripts/run_solomon.py`、
-`python scripts/run_drone.py`、`python scripts/run_sim.py`、`python scripts/mutation_check.py`，
+`python scripts/run_drone.py`、`python scripts/run_sim.py`、`python scripts/run_colgen.py`、`python scripts/mutation_check.py`，
 然后 `python scripts/check_readme.py --write`。预算都以**迭代次数**给定，同一环境下同一种子的结果可复现（测试里有确定性检查）；
 秒数含多进程并行争用、随机器变化，仅供参考。新跑出的结果在 `machine` 字段里记录提交号。
 
@@ -66,8 +71,9 @@ A from-scratch Python study of the vehicle routing problem with time windows (VR
 and a delivery-drone variant (payload, payload-dependent battery energy with a reserve, time windows,
 maximum trip duration, battery swaps at one or two depots). It contains an independent feasibility
 checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 insertion
-heuristic as a baseline, an ALNS (Ropke & Pisinger style), and an exact 2-index MIP solved with HiGHS
-that is certified against brute-force enumeration on tiny cases. ALNS is measured against proven MIP
+heuristic as a baseline, an ALNS (Ropke & Pisinger style), an exact 2-index MIP solved with HiGHS
+that is certified against brute-force enumeration on tiny cases, and column generation with branch and price
+(own labelling algorithm; master problem in HiGHS or, optionally, COPT). ALNS is measured against proven MIP
 optima on small instances and against the best-known solutions on the 56 Solomon 100-customer
 instances; drone plans are then executed in a seeded discrete-event simulator with wind, service-time
 noise and energy uncertainty, and static, buffered and rolling-replanning policies are compared with
@@ -249,6 +255,246 @@ BKS 来自 SINTEF TOP 的 Solomon 100 顾客表（2026-09-27 抓取，含每个�
 - 结论：在每次 10000 次迭代的预算下，聚类型（C）实例能稳定回到 BKS；随机/混合型（R/RC）实例离文献最好解还有百分之几的距离差和个别车辆差，这不是 state-of-the-art 的求解器。
 <!-- END:solomon_findings -->
 
+### 1c 列生成：把一条路线当作一个变量
+
+**问题。** 1a 里的整数规划给每一段路（从客户甲到客户乙）一个 0 或 1 的变量，下称“弧模型”。它好写，但去掉整数要求以后，
+线性规划会把车“切碎”了用，得到的总距离比真实最优低很多。下限太松，求解器只能靠一层层往下试，25 个客户就常常证明不完。
+
+**换一种写法。** 给每一条完整的路线（从仓库出发、送几个客户、回到仓库）一个变量：选它是 1，不选是 0。
+每个客户必须恰好在一条选中的路线上，总距离最短。载重和时间窗不用再写成约束，因为不可行的路线根本不会出现。
+麻烦是路线太多，写不完。列生成的办法是先写几条，再按需要一条条补。
+
+**口径（和 1a、1b 不同，不能互相比）。** 这一节所有距离先截断到一位小数（20.396 记 20.3），行驶时间用同一个数，
+目标只有总距离。公布 25、50 客户最优值的文献用这个口径：同是 C101 的前 25 个客户，截断后最优是 191.3，双精度是 191.81。
+
+#### 一个能手算的例子
+
+一个仓库，三个客户 A、B、C，每人一件货，一辆车最多装两件。距离（也是行驶时间）如下，停留时间不计：
+
+| | 仓库 | A | B | C |
+|---|---|---|---|---|
+| 仓库 | 0 | 10 | 12 | 10 |
+| A | 10 | 0 | 6 | 8 |
+| B | 12 | 6 | 0 | 6 |
+| C | 10 | 8 | 6 | 0 |
+
+B 最晚要在时刻 13 送到，所以 B 只能是第一站（先去 A 再去 B，要到时刻 10 + 6 = 16）。一开始手里只有三条“一个客户一辆车”的路线，
+长度是 20、24、20。每一轮做两件事：
+
+1. 用手里的路线解线性规划。解完会得到每个客户的“价格”（对偶价），意思是：眼下为了服务这个客户，方案付出了多少距离。
+2. 找一条新路线，让“路线长度 − 路上客户的价格之和”最小。这个差叫检验数，和单纯形法里的检验数是同一个东西。
+   小于 0，说明这条路线比现在的做法划算，加进去再解一轮；没有小于 0 的，就停。
+
+<!-- BEGIN:cg_example -->
+| 轮次 | 手里的路线 | 线性规划的总距离 | 价格 A / B / C | 用了哪些路线 | 最划算的新路线（检验数） |
+|---|---|---|---|---|---|
+| 1 | A、B、C | 64 | 20 / 24 / 20 | A × 1，B × 1，C × 1 | BA：28 − 价格之和 = −16 |
+| 2 | A、B、C、BA | 48 | 4 / 24 / 20 | C × 1，BA × 1 | BC：28 − 价格之和 = −16 |
+| 3 | A、B、C、BA、BC | 48 | 20 / 8 / 20 | A × 1，BC × 1 | AC：28 − 价格之和 = −12 |
+| 4 | A、B、C、BA、BC、AC | 42 | 14 / 14 / 14 | BA × 0.5，BC × 0.5，AC × 0.5 | 没有了 |
+
+下限从 64 降到 42 就停了：再也没有检验数为负的路线。这时三条双客户路线各用一半，合计 1.5 辆车，不是真能执行的方案。于是按车辆数分成两半：只用 1 辆装不下 3 件货，没有方案；至少 2 辆时再做一遍列生成，下限变成 48。手里已有总距离 48 的方案（A、BC），上下相等，证明最优。
+<!-- END:cg_example -->
+
+可以自己验算：第一轮 B 和 A 的价格是 24 和 20，路线 B、A 长 12 + 6 + 10 = 28，检验数 28 − 44 = −16；
+最后一轮三个价格都是 14，任何两客户路线都是 28 − 28 = 0，单客户路线是 20 − 14 = 6 和 24 − 14 = 10，没有负的。
+中间两轮的价格不止一组解，表里是求解器给的一组。这张表由 `scripts/run_colgen_example.py` 算出。
+
+#### 程序里怎么做
+
+| 步骤 | 做法 | 在哪里 |
+|---|---|---|
+| 主问题 | 手里路线的线性规划，每个客户恰好一次，外加车辆数上下限；用 HiGHS 或 COPT 求价格 | `vrptw/solvers.py` |
+| 找新路线（子问题） | 标号算法：从仓库出发一步步往外走，每到一个客户记下时刻、已装的货、到目前为止的检验数、记得去过谁。同一个客户处，如果另一个记录不更晚、不更满、检验数不更大、禁去的客户也不更多，这个记录就扔掉 | `vrptw/pricing.py` |
+| 提前扔掉没希望的 | 先从终点倒着粗算一遍，得到“从这里回仓库最乐观还能省多少”。加上它仍然不是负数的，直接扔掉 | 同上 |
+| 先快后准 | 先用两遍粗略搜索找新路线；找不到时才做精确搜索。只有精确搜索说“没有了”才算数 | 同上 |
+| 下限 | 不直接用求解器报的目标值，而是用价格和最小检验数重新算：总距离不会低于“价格之和 + 车辆数 ×（车辆价格 + 最小检验数）”（分支加了新规则时，再加上那几条规则的价格） | `vrptw/branch_price.py` |
+| 真能执行的方案 | 用手里全部路线解一次整数规划，结果交给独立的检查程序复核 | 同上 |
+| 上下不相等时 | 把问题分成两半，每一半再做列生成。有三种分法：按总车辆数（最多 2 辆、至少 3 辆）；按“一片客户派几趟车去”（最多 1 趟、至少 2 趟，一片是某个客户和离它最近的几个，最多 12 个）；按某一段路（不许走、必须走）。分哪里，用手里的路线先逐个试算，挑两边下限都涨得多的 | 同上 |
+
+**为什么不要求路线里的客户一定不重复。** 严格不重复，标号的数量会涨得很快。这里用 ng 路线放松：每个客户只要求记住附近的
+几个客户（先是 10 个），走远了可以忘掉，所以一条路线偶尔会把同一个客户送两次。放松只会让下限偏低，不会让它出错。
+如果最后的线性规划真的用到了这种重复路线，就让相关客户多记一个，再接着算，直到用到的路线都不重复
+（每个客户最多记 13 个；货量要精细计的算例最多 10 个）。
+
+#### 结果
+
+<!-- BEGIN:cg_main -->
+| 族 | 算例 | 弧模型证明最优 | 列生成证明最优 | 其中与公布值相同 | 弧模型的下限平均低多少 | 列生成的下限平均低多少 | ALNS 找到最优（5 次里任一次） | ALNS 平均多走 | I1 平均多走 |
+|---|---|---|---|---|---|---|---|---|---|
+| C1 | 9 | 9 | 9 | 9 | 9.2% | 0.00% | 9 | 0.00% | 11.5% |
+| C2 | 8 | 8 | 8 | 8 | 16.3% | 0.00% | 8 | 0.02% | 37.1% |
+| R1 | 12 | 6 | 12 | 12 | 21.2% | 0.43% | 12 | 0.04% | 15.7% |
+| R2 | 11 | 7 | 11 | 11 | 17.3% | 0.71% | 9 | 0.50% | 35.2% |
+| RC1 | 8 | 7 | 8 | 8 | 14.3% | 1.48% | 8 | 0.01% | 5.1% |
+| RC2 | 8 | 3 | 8 | 8 | 41.1% | 0.00% | 5 | 4.42% | 59.5% |
+| **全部** | 56 | 40 | 56 | 56 | 19.7% | 0.44% | 51 | 0.74% | 26.7% |
+
+每个算例最多用 300 秒处理器时间，求解器 1 线程，同一时间只跑一个求解器进程。“下限”指去掉整数要求以后的最优值，低得越少越好；“多走”是比公布最优值长多少。ALNS 每次 2000 次迭代，种子 [1, 2, 3, 4, 5]。
+<!-- END:cg_main -->
+
+<!-- BEGIN:cg_findings -->
+- 证明能力：弧模型 40/56，列生成 56/56。弧模型证明的 40 个里 40 个与公布值相同，列生成证明的 56 个里 56 个与公布值相同。1a 里同一个弧模型证明了 34 个，和这里不同，是因为距离口径、HiGHS 版本和计时办法都不一样。
+- 原因在下限：弧模型去掉整数要求后，下限平均比最优值低 19.7%；列生成平均只低 0.44%，有 41 个算例的下限直接等于最优值，不用再分。差得最多的是 RC101（11.8%）。
+- 与文献公布的同类下限（向上取到一位小数）对照：25 客户 56/56 个完全相同，50 客户 25/29 个。不同的 4 个（R107、R108、R111、R112）都是这里偏低，最多低 0.4：这几个算例的货量要精细计，每个客户最多只能记住 10 个，放松得稍多。
+- ALNS：25 客户 51/56 个算例在 5 次运行里至少有一次找到最优，所有运行平均多走 0.74%，最差的一次多走 18.1%（RC208）。5 次都没找到最优的是 R207、R211、RC204、RC206、RC208，其中 4 个弧模型在限时内也证明不了最优，在这个仓里要靠列生成才知道差了多少。
+- 50 客户（时间窗窄的 29 个）：证明 28 个，28 个与公布值相同；没证明的是 R108。ALNS 有 24 个找到最优，平均多走 0.38%。
+- 25 客户里列生成最慢的三个：R211（54 秒，19 个节点），RC208（28 秒，1 个节点），C204（27 秒，1 个节点）。
+- 没证明的，时间用完时分了多少个节点（括号里是文献不加割平面时证明所用的节点数）：R108 分了 52 个（文献 789 个）。
+- 弧模型能证明而列生成没能证明的：没有。
+- 对照事先定的标准（`docs/DESIGN-column-generation.md`）：25 客户至少证明 50 个，实际 56 个，达到；50 客户至少证明 15 个，实际 28 个，达到。
+- 这是第二版程序的结果。第一版只会按车辆数和一段路来分，按墙上的钟限时 300 秒，25 客户证明 56 个，50 客户证明 21 个；看到结果以后才加了“一片客户派几趟车”的分法、多试算了一些候选，并改按处理器时间计时。经过写在设计文档末尾，第一版的结果在 `results/colgen_first_version.json`。
+<!-- END:cg_findings -->
+
+50 个客户，只做了时间窗窄的三族：
+
+<!-- BEGIN:cg_50 -->
+| 族 | 算例 | 列生成证明最优 | 其中与公布值相同 | 没证明的：上下限平均还差 | 弧模型的下限平均低多少 | 列生成的下限平均低多少 | ALNS 找到最优（5 次里任一次） | ALNS 平均多走 |
+|---|---|---|---|---|---|---|---|---|
+| C1 | 9 | 9 | 9 | - | 11.9% | 0.00% | 9 | 0.00% |
+| R1 | 12 | 11 | 11 | 4.35% | 25.7% | 1.06% | 9 | 0.63% |
+| RC1 | 8 | 8 | 8 | - | 28.8% | 8.26% | 6 | 0.43% |
+| **全部** | 29 | 28 | 28 | 4.35% | 22.3% | 2.72% | 24 | 0.38% |
+<!-- END:cg_50 -->
+
+两个求解器互相核对：
+
+<!-- BEGIN:cg_solvers -->
+- 10 客户的弧模型整数规划，56 个算例：HiGHS（1.16.1）和 COPT（9.0.1）都证明最优且最优值相同的有 56 个。
+- 25 客户的列生成，主问题换成 COPT 再跑一遍：两边都证明最优的 56 个算例，最优值相同的 56 个；第一层下限相差不到 0.001 的 56/56 个。
+<!-- END:cg_solvers -->
+
+COPT 是可选的（`pip install -r requirements-copt.txt`），没装时其余功能和测试照常。没有许可证文件时，它以自带提示所说的
+“限规模、非商业用途”方式运行（整数规划最多 2000 个变量、2000 条约束），这里只在这个范围内使用。
+它的使用协议（`copt-eula_en.pdf`）只随完整安装包提供，`pip` 装的 Python 包里没有
+（[安装说明](https://guide.coap.online/copt/en-doc/install.html)，2026-12-28 查看），本项目没有读到全文，
+所以只写数值是否一致，不比较两个求解器的快慢。COPT 的版权归 Cardinal Operations 所有。
+
+<!-- BEGIN:cg_detail -->
+<details><summary>25 个客户逐个算例</summary>
+
+| 算例 | 公布最优 | 列生成的方案 | 最后的下限 | 第一层下限 | 文献的同类下限 | 节点 | 路线数 | 处理器秒 | 弧模型：下限 / 方案 | ALNS 最好 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C101 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 519 | 0 | 191.3 / 191.3（证明） | 191.3 |
+| C102 | 190.3 | 190.3（证明） | 190.3 | 190.30 | 190.3 | 1 | 1901 | 1 | 172.9 / 190.3（证明） | 190.3 |
+| C103 | 190.3 | 190.3（证明） | 190.3 | 190.30 | 190.3 | 1 | 2191 | 1 | 165.3 / 190.3（证明） | 190.3 |
+| C104 | 186.9 | 186.9（证明） | 186.9 | 186.90 | 186.9 | 1 | 2318 | 3 | 162.0 / 186.9（证明） | 186.9 |
+| C105 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 787 | 0 | 191.3 / 191.3（证明） | 191.3 |
+| C106 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 519 | 0 | 191.3 / 191.3（证明） | 191.3 |
+| C107 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 1011 | 0 | 191.3 / 191.3（证明） | 191.3 |
+| C108 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 1278 | 0 | 147.9 / 191.3（证明） | 191.3 |
+| C109 | 191.3 | 191.3（证明） | 191.3 | 191.30 | 191.3 | 1 | 1796 | 1 | 144.3 / 191.3（证明） | 191.3 |
+| C201 | 214.7 | 214.7（证明） | 214.7 | 214.70 | 214.7 | 1 | 833 | 0 | 214.7 / 214.7（证明） | 214.7 |
+| C202 | 214.7 | 214.7（证明） | 214.7 | 214.70 | 214.7 | 1 | 2166 | 2 | 176.2 / 214.7（证明） | 214.7 |
+| C203 | 214.7 | 214.7（证明） | 214.7 | 214.70 | 214.7 | 1 | 3002 | 5 | 171.3 / 214.7（证明） | 214.7 |
+| C204 | 213.1 | 213.1（证明） | 213.1 | 213.10 | 213.1 | 1 | 4076 | 27 | 168.4 / 213.1（证明） | 213.1 |
+| C205 | 214.7 | 214.7（证明） | 214.7 | 214.70 | 214.7 | 1 | 1040 | 0 | 182.1 / 214.7（证明） | 214.7 |
+| C206 | 214.7 | 214.7（证明） | 214.7 | 214.70 | 214.7 | 1 | 2020 | 2 | 176.1 / 214.7（证明） | 214.7 |
+| C207 | 214.5 | 214.5（证明） | 214.5 | 214.50 | 214.5 | 1 | 3011 | 7 | 176.1 / 214.5（证明） | 214.5 |
+| C208 | 214.5 | 214.5（证明） | 214.5 | 214.50 | 214.5 | 1 | 1703 | 2 | 171.4 / 214.5（证明） | 214.5 |
+| R101 | 617.1 | 617.1（证明） | 617.1 | 617.10 | 617.1 | 1 | 96 | 0 | 617.1 / 617.1（证明） | 617.1 |
+| R102 | 547.1 | 547.1（证明） | 547.1 | 546.33 | 546.4 | 3 | 360 | 0 | 385.1 / 547.1（证明） | 547.1 |
+| R103 | 454.6 | 454.6（证明） | 454.6 | 454.60 | 454.6 | 1 | 465 | 0 | 331.2 / 454.6 | 454.6 |
+| R104 | 416.9 | 416.9（证明） | 416.9 | 416.90 | 416.9 | 1 | 704 | 0 | 322.5 / 416.9 | 416.9 |
+| R105 | 530.5 | 530.5（证明） | 530.5 | 530.50 | 530.5 | 1 | 199 | 0 | 475.9 / 530.5（证明） | 530.5 |
+| R106 | 465.4 | 465.4（证明） | 465.4 | 457.30 | 457.3 | 7 | 598 | 1 | 353.9 / 465.4（证明） | 465.4 |
+| R107 | 424.3 | 424.3（证明） | 424.3 | 424.30 | 424.3 | 1 | 567 | 0 | 321.5 / 424.3 | 424.3 |
+| R108 | 397.3 | 397.3（证明） | 397.3 | 396.82 | 396.9 | 3 | 773 | 2 | 313.8 / 397.3 | 397.3 |
+| R109 | 441.3 | 441.3（证明） | 441.3 | 441.30 | 441.3 | 1 | 473 | 0 | 349.3 / 441.3（证明） | 441.3 |
+| R110 | 444.1 | 444.1（证明） | 444.1 | 438.35 | 438.4 | 7 | 585 | 2 | 314.4 / 444.7 | 444.1 |
+| R111 | 428.8 | 428.8（证明） | 428.8 | 427.28 | 427.3 | 5 | 762 | 2 | 323.0 / 428.8（证明） | 428.8 |
+| R112 | 393.0 | 393.0（证明） | 393.0 | 387.05 | 387.1 | 5 | 849 | 6 | 312.5 / 393.0 | 393.0 |
+| R201 | 463.3 | 463.3（证明） | 463.3 | 460.10 | 460.1 | 3 | 1091 | 2 | 426.0 / 463.3（证明） | 463.3 |
+| R202 | 410.5 | 410.5（证明） | 410.5 | 410.50 | 410.5 | 1 | 1746 | 1 | 316.2 / 410.5（证明） | 410.5 |
+| R203 | 391.4 | 391.4（证明） | 391.4 | 391.40 | 391.4 | 1 | 1848 | 3 | 304.7 / 395.5 | 391.4 |
+| R204 | 355.0 | 355.0（证明） | 355.0 | 350.48 | 350.5 | 9 | 3209 | 17 | 295.5 / 355.4 | 355.0 |
+| R205 | 393.0 | 393.0（证明） | 393.0 | 390.60 | 390.6 | 4 | 2168 | 6 | 340.8 / 393.0（证明） | 393.0 |
+| R206 | 374.4 | 374.4（证明） | 374.4 | 373.60 | 373.6 | 3 | 2553 | 7 | 296.4 / 374.4（证明） | 374.4 |
+| R207 | 361.6 | 361.6（证明） | 361.6 | 360.05 | 360.1 | 3 | 2279 | 13 | 296.2 / 368.1 | 361.9 |
+| R208 | 328.2 | 328.2（证明） | 328.2 | 328.20 | 328.2 | 1 | 3076 | 18 | 295.4 / 328.2（证明） | 328.2 |
+| R209 | 370.7 | 370.7（证明） | 370.7 | 364.05 | 364.1 | 11 | 3882 | 14 | 303.8 / 370.7（证明） | 370.7 |
+| R210 | 404.6 | 404.6（证明） | 404.6 | 404.18 | 404.2 | 3 | 2520 | 7 | 305.1 / 404.6（证明） | 404.6 |
+| R211 | 350.9 | 350.9（证明） | 350.9 | 341.33 | 341.4 | 19 | 5782 | 54 | 295.4 / 352.0 | 351.8 |
+| RC101 | 461.1 | 461.1（证明） | 461.1 | 406.62 | 406.7 | 7 | 390 | 1 | 343.5 / 461.1（证明） | 461.1 |
+| RC102 | 351.8 | 351.8（证明） | 351.8 | 351.80 | 351.8 | 1 | 604 | 0 | 305.0 / 351.8（证明） | 351.8 |
+| RC103 | 332.8 | 332.8（证明） | 332.8 | 332.80 | 332.8 | 1 | 635 | 1 | 283.1 / 332.8（证明） | 332.8 |
+| RC104 | 306.6 | 306.6（证明） | 306.6 | 306.60 | 306.6 | 1 | 696 | 1 | 280.9 / 306.6（证明） | 306.6 |
+| RC105 | 411.3 | 411.3（证明） | 411.3 | 411.30 | 411.3 | 1 | 409 | 0 | 310.2 / 411.3 | 411.3 |
+| RC106 | 345.5 | 345.5（证明） | 345.5 | 345.50 | 345.5 | 1 | 512 | 0 | 301.6 / 345.5（证明） | 345.5 |
+| RC107 | 298.3 | 298.3（证明） | 298.3 | 298.30 | 298.3 | 1 | 567 | 0 | 274.9 / 298.3（证明） | 298.3 |
+| RC108 | 294.5 | 294.5（证明） | 294.5 | 294.50 | 294.5 | 1 | 512 | 1 | 273.9 / 294.5（证明） | 294.5 |
+| RC201 | 360.2 | 360.2（证明） | 360.2 | 360.20 | 360.2 | 1 | 1130 | 0 | 287.9 / 360.2（证明） | 360.2 |
+| RC202 | 338.0 | 338.0（证明） | 338.0 | 338.00 | 338.0 | 1 | 2015 | 2 | 184.4 / 338.0 | 338.0 |
+| RC203 | 326.9 | 326.9（证明） | 326.9 | 326.90 | 326.9 | 1 | 2121 | 6 | 167.2 / 333.7 | 326.9 |
+| RC204 | 299.7 | 299.7（证明） | 299.7 | 299.70 | 299.7 | 1 | 2315 | 10 | 161.1 / 303.5 | 319.2 |
+| RC205 | 338.0 | 338.0（证明） | 338.0 | 338.00 | 338.0 | 1 | 1799 | 2 | 212.8 / 338.0（证明） | 338.0 |
+| RC206 | 324.0 | 324.0（证明） | 324.0 | 324.00 | 324.0 | 1 | 1963 | 2 | 188.6 / 324.0（证明） | 343.7 |
+| RC207 | 298.3 | 298.3（证明） | 298.3 | 298.30 | 298.3 | 1 | 2142 | 3 | 160.0 / 298.8 | 298.3 |
+| RC208 | 269.1 | 269.1（证明） | 269.1 | 269.10 | 269.1 | 1 | 3735 | 28 | 153.9 / 296.0 | 311.7 |
+
+</details>
+
+<details><summary>50 个客户逐个算例</summary>
+
+| 算例 | 公布最优 | 列生成的方案 | 最后的下限 | 第一层下限 | 文献的同类下限 | 节点 | 路线数 | 处理器秒 | 弧模型：下限 | ALNS 最好 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| C101 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 1747 | 1 | 361.4 | 362.4 |
+| C102 | 361.4 | 361.4（证明） | 361.4 | 361.40 | 361.4 | 1 | 4281 | 5 | 307.7 | 361.4 |
+| C103 | 361.4 | 361.4（证明） | 361.4 | 361.40 | 361.4 | 1 | 4894 | 11 | 290.2 | 361.4 |
+| C104 | 358.0 | 358.0（证明） | 358.0 | 358.00 | 358.0 | 1 | 4712 | 41 | 286.1 | 358.0 |
+| C105 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 2500 | 2 | 360.5 | 362.4 |
+| C106 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 1903 | 1 | 360.7 | 362.4 |
+| C107 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 2593 | 2 | 360.4 | 362.4 |
+| C108 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 3352 | 4 | 274.3 | 362.4 |
+| C109 | 362.4 | 362.4（证明） | 362.4 | 362.40 | 362.4 | 1 | 3376 | 7 | 266.1 | 362.4 |
+| R101 | 1044.0 | 1044.0（证明） | 1044.0 | 1043.37 | 1043.4 | 3 | 484 | 1 | 1034.3 | 1044.0 |
+| R102 | 909.0 | 909.0（证明） | 909.0 | 909.00 | 909.0 | 1 | 1086 | 1 | 605.7 | 909.0 |
+| R103 | 772.9 | 772.9（证明） | 772.9 | 769.22 | 769.3 | 5 | 1582 | 5 | 504.7 | 772.9 |
+| R104 | 625.4 | 625.4（证明） | 625.4 | 619.08 | 619.1 | 13 | 3086 | 24 | 468.1 | 629.0 |
+| R105 | 899.3 | 899.3（证明） | 899.3 | 892.12 | 892.2 | 13 | 1098 | 6 | 817.1 | 899.3 |
+| R106 | 793.0 | 793.0（证明） | 793.0 | 791.37 | 791.4 | 3 | 1616 | 5 | 558.4 | 793.0 |
+| R107 | 711.1 | 711.1（证明） | 711.1 | 707.03 | 707.3 | 9 | 2107 | 10 | 488.6 | 711.1 |
+| R108 | 617.7 | 636.7 | 609.0 | 594.21 | 594.7 | 52 | 5660 | 300 | 459.9 | 622.5 |
+| R109 | 786.8 | 786.8（证明） | 786.8 | 775.34 | 775.4 | 27 | 1797 | 18 | 557.9 | 786.8 |
+| R110 | 697.0 | 697.0（证明） | 697.0 | 695.06 | 695.1 | 5 | 1534 | 6 | 486.3 | 697.0 |
+| R111 | 707.2 | 707.2（证明） | 707.2 | 695.96 | 696.3 | 27 | 2953 | 32 | 482.8 | 707.2 |
+| R112 | 630.2 | 630.2（证明） | 630.2 | 614.62 | 614.9 | 119 | 7671 | 221 | 456.1 | 632.1 |
+| RC101 | 944.0 | 944.0（证明） | 944.0 | 850.02 | 850.1 | 91 | 2518 | 47 | 632.0 | 946.8 |
+| RC102 | 822.5 | 822.5（证明） | 822.5 | 721.82 | 721.9 | 122 | 5214 | 90 | 521.2 | 822.5 |
+| RC103 | 710.9 | 710.9（证明） | 710.9 | 645.28 | 645.3 | 113 | 10481 | 148 | 485.1 | 710.9 |
+| RC104 | 545.8 | 545.8（证明） | 545.8 | 545.80 | 545.8 | 1 | 1548 | 11 | 471.3 | 545.8 |
+| RC105 | 855.3 | 855.3（证明） | 855.3 | 761.56 | 761.6 | 11 | 1524 | 8 | 540.9 | 855.3 |
+| RC106 | 723.2 | 723.2（证明） | 723.2 | 664.43 | 664.5 | 11 | 1909 | 10 | 506.1 | 723.2 |
+| RC107 | 642.7 | 642.7（证明） | 642.7 | 603.58 | 603.6 | 5 | 2144 | 12 | 474.5 | 644.4 |
+| RC108 | 598.1 | 598.1（证明） | 598.1 | 541.17 | 541.2 | 11 | 5724 | 85 | 466.8 | 598.1 |
+
+</details>
+<!-- END:cg_detail -->
+
+#### 公布的最优值从哪来，有没有对不上
+
+主要来源是 Jepsen 等人 2006 年的技术报告（哥本哈根大学计算机系 06/03 号，表 6 和表 7），另用一份 PUC-Rio 的学位论文交叉核对，
+网址、查看日期和文件哈希在 `data/optima/solomon_25_50_optima.json`。25 客户的 56 个值里，两份资料只有 RC208 不同
+（269.1 和 267.1）；本项目证明的最优值是前者，后者可能是抄录错误。50 客户时间窗窄的 29 个，两份资料完全一致。
+
+#### 局限
+
+- 只处理一个仓库、载重和时间窗，不处理电量、最长时长和多仓库；客户需求必须是整数。
+- 纯 Python。时间窗宽、客户多的时候，标号数量涨得太快；50 客户的 C2、R2、RC2 三族没有做，100 客户也没有做。
+- 没有加割平面。文献里的程序加了“子集行”割平面后，很多算例在第一层就能证明最优，这是下一步最值得做的。
+- 时间上限按处理器时间算。换一台更快或更慢的机器，没证明完的个数会变；已经证明的最优值不会变。
+
+重跑：`python scripts/run_colgen.py`（几个小时，每做完一个算例就存盘，断了能接着跑），做之前定好的评判办法见
+[docs/DESIGN-column-generation.md](docs/DESIGN-column-generation.md)。
+
+<!-- BEGIN:cg_machine -->
+`colgen.json`：11th Gen Intel(R) Core(TM) i7-11370H @ 3.30GHz，8 逻辑核，Windows-10-10.0.26300-SP0，Python 3.11.5，numpy 2.4.6，scipy 1.17.1，highspy 1.16.1，提交 `568e428`、`6e573b5`。秒数是处理器时间，不是墙上的钟：跑的时候机器上还有别的程序。
+<!-- END:cg_machine -->
+
+<!-- BEGIN:cg_mutation -->
+测试管不管用，也检查过：在列生成和弧模型的代码里故意改坏 34 处（一次一处，本地跑，`results/colgen_mutation.json`），测试抓住 34 处。
+<!-- END:cg_mutation -->
+
 ### 2 无人机变体 / Drone variant
 
 小实例（MIP 可证明最优）：
@@ -326,7 +572,7 @@ ALNS：2000 次迭代 × 种子 [1, 2, 3]（表中取平均）。无人机数来
   与 checker 的能耗逐航次一致、同种子可复现；航次串联是合法时间表；README 表格与 results JSON 一致，
   提交的路线全部重新校验。
 - CI（GitHub Actions，ubuntu）：数据哈希校验 → `pytest` → README 检查 → 冒烟运行 → 当前代码复核（`review_check.py`）；
-  另有存储结果回放（`replay_check.py --check`，最新依赖与 `requirements-lock.txt` 各跑一次）和变异作业。
+  另有存储结果回放（`replay_check.py --check`，最新依赖与 `requirements-lock.txt` 各跑一次）和变异作业；装 COPT 的核对作业只能手动启动。
   完整实验只在本地跑，JSON 已提交。
 - 运行环境（取自各 results 文件）：
 
@@ -338,7 +584,7 @@ ALNS：2000 次迭代 × 种子 [1, 2, 3]（表中取平均）。无人机数来
 <!-- END:machine -->
 
 <!-- BEGIN:mutation -->
-当前变异框架（`scripts/mutation_check.py`）有 40 个故意植入的缺陷；CI 的 `mutations` 作业每次 push 都在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。历史记录（`24d7d0f` 的旧框架）：30/30 被检出，见 [docs/history/MUTATION-24d7d0f.md](docs/history/MUTATION-24d7d0f.md)，不代表当前代码。
+当前变异框架（`scripts/mutation_check.py`）有 68 个故意植入的缺陷；CI 的 `mutations` 作业每次 push 都在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。历史记录（`24d7d0f` 的旧框架）：30/30 被检出，见 [docs/history/MUTATION-24d7d0f.md](docs/history/MUTATION-24d7d0f.md)，不代表当前代码。
 <!-- END:mutation -->
 
 ## 这不是什么 / 局限 (Limits)
@@ -381,17 +627,24 @@ ALNS：2000 次迭代 × 种子 [1, 2, 3]（表中取平均）。无人机数来
 - D'Andrea, R. (2014). Guest editorial: Can drones deliver? *IEEE Trans. Automation Science and Engineering* 11(3),
   647–648；公式形式按 Muli, Park & Liu (2022), *A Comparative Study on Energy Consumption Models for Drones*,
   arXiv:2206.01609, 式 (1) 的转述。
-- HiGHS（经 SciPy `milp` 调用）。
+- HiGHS（经 SciPy `milp` 调用；列生成经 `highspy` 调用）；COPT（可选，经 `coptpy` 调用）。
+- Jepsen, M., Petersen, B., Spoorendonk, S. & Pisinger, D. (2006). A non-robust branch-and-cut-and-price algorithm for the
+  vehicle routing problem with time windows. DIKU Technical Report 06/03,
+  <https://di.ku.dk/forskning/Publikationer/tekniske_rapporter/tekniske-rapporter-2006/06-03.pdf>（25、50 客户最优值与第一层下限，2026-12-27 查看）。
+- Baldacci, R., Mingozzi, A. & Roberti, R. (2011). New route relaxation and pricing strategies for the vehicle routing problem.
+  *Operations Research* 59(5), 1269–1283.（ng 路线放松）
 
 ## 目录 / Layout
 
 ```
 vrptw/      instance / checker / routes / construct / alns / mip / brute / drone / sim
-scripts/    fetch_data, run_small, run_solomon, run_drone, run_sim, mutation_check, check_readme, replay_check, smoke, review_check
+            solvers（HiGHS 与 COPT 接口）/ pricing（标号算法）/ branch_price（列生成与分支）/ optima（截断距离、公布最优值）/ example
+scripts/    fetch_data, run_small, run_solomon, run_drone, run_sim, mutation_check, check_readme, replay_check, smoke, review_check,
+            run_colgen, run_colgen_example, readme_colgen
 tests/      pytest 测试
 results/    实验输出 JSON（README 表格的唯一来源）
-data/       Solomon 实例、SINTEF BKS 表与详细解、MANIFEST.json
-docs/       history/：旧框架的变异记录（历史）
+data/       Solomon 实例、SINTEF BKS 表与详细解、25/50 客户公布最优值（optima/）、MANIFEST.json
+docs/       DESIGN-column-generation.md：列生成实验事先定好的设计；history/：旧框架的变异记录（历史）
 ```
 
 MIT License.
