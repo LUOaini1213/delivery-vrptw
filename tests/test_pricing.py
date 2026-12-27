@@ -193,7 +193,13 @@ def test_arrival_exactly_at_the_end_of_a_window_is_allowed_and_a_tenth_later_is_
 
 def test_return_to_the_depot_must_be_in_time_and_the_load_must_fit():
     pi = [10.0, 10.0]                                     # back at the depot at 4.3 + 1 + 3.3 = 8.6
-    routes = lambda **k: [r for _, r in elementary_pricer(line_instance(**k)).exact(pi, 0.0)[0]]
+
+    def routes(**k):
+        pricer = elementary_pricer(line_instance(**k))
+        exact, quick = ({r for _, r in search(pi, 0.0)[0]} for search in (pricer.exact, pricer.heuristic))
+        assert quick <= exact
+        return exact
+
     assert (0, 1, 2, 0) in routes(due=(8.6, 9, 9))
     assert (0, 1, 2, 0) not in routes(due=(8.5, 9, 9))
     assert (0, 1, 2, 0) in routes(due=(20, 9, 9), capacity=2)

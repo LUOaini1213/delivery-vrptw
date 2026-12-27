@@ -30,6 +30,142 @@ def check(inst, result):
     return ev
 
 
+def test_option_checks():
+    with pytest.raises(ValueError, match="node_limit"):
+        solve_branch_price(small_instance(1), node_limit=0)
+    with pytest.raises(ValueError, match="unknown solver"):
+        solve_branch_price(small_instance(1), "simplex")
+
+
+def test_a_repeated_customer_counts_twice_in_its_row():
+    s = BranchPrice(load_truncated("R101", 5))
+    s._add((0, 2, 1, 2, 0))
+    assert s.column_of[0, 2, 1, 2, 0] == {0: 1.0, 1: 2.0, s.n: 1.0}
+
+
+def test_bounds_are_rounded_up_only_to_possible_plan_lengths():
+    s = BranchPrice(load_truncated("C101", 10), cost_step=0.1)
+    assert s._round(191.23) == pytest.approx(191.3)
+    assert s._round(191.3) == pytest.approx(191.3)
+    assert s._round(191.3000001) == pytest.approx(191.3)      # solver noise is not a reason to go up a step
+    assert BranchPrice(load_truncated("C101", 10))._round(191.23) == 191.23
+    with pytest.raises(ValueError, match="cost_step"):
+        BranchPrice(load_solomon("C101", 10), cost_step=0.1)  # double-precision lengths have no such step
+
+
+def test_bound_formula_holds_for_every_plan_and_any_prices():
+    """Weak duality checked directly: for arbitrary prices the bound is below every feasible plan."""
+    from test_pricing import all_routes, elementary_pricer, random_prices
+    inst = small_instance(4, n=4, capacity=7, width=80.0)
+    routes = all_routes(inst)
+    plans = []
+    for k in range(1, 5):
+        for combo in itertools.combinations(routes, k):
+            seen = [j for r in combo for j in r[1:-1]]
+            if len(seen) == len(set(seen)) == 4:
+                plans.append((k, evaluate(inst, combo).cost))
+    assert len(plans) > 10
+    tight = 0
+    for seed in range(12):
+        pi, sigma = random_prices(inst, seed)
+        least = elementary_pricer(inst).exact(pi, sigma)[1]
+        for low, high in ((1, 4), (2, 3), (3, 4)):
+            bound = bp._bound_value(pi, sigma, least, low, high)
+            costs = [c for k, c in plans if low <= k <= high]
+            assert bound <= min(costs) + 1e-6
+            tight += bound > 0
+    assert tight > 5
+
+
+def test_no_time_means_no_claim():
+    """Out of time before the first bound: only the starting plan (I1 heuristic) is left, and no proof."""
+    inst = load_truncated("R101", 25)
+    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9)
+    assert r["status"] == "time limit" and not r["optimal"] and r["bound"] == -np.inf
+    assert evaluate(inst, r["routes"]).feasible and r["objective"] > 617.1
+    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9, start_routes=False)
+    assert r["routes"] is None and r["objective"] is None and not r["optimal"]
+
+
+def test_a_partial_bound_survives_running_out_of_time(monkeypatch):
+    """If time runs out during the root, the best bound found so far is reported, not thrown away."""
+    from vrptw.pricing import Pricer, PricingTimeout
+    real, calls = Pricer.exact, []
+
+    def stop_after_two(self, *a, **k):
+        calls.append(1)
+        if len(calls) > 2:
+            raise PricingTimeout
+        return real(self, *a, **k)
+
+    monkeypatch.setattr(Pricer, "exact", stop_after_two)
+    r = solve_branch_price(load_truncated("RC201", 25), cost_step=COST_STEP)
+    assert r["status"] == "time limit" and -np.inf < r["bound"] < 360.2
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_hand_example_step_by_step(solver):
+    """The numbers of the README example, checked against the pencil-and-paper values.
+
+    The prices are not unique in the middle rounds, so only what every solver must agree on is fixed:
+    the objective values, the final prices, and that the stated reduced cost follows from the stated prices.
+    """
+    steps = rounds(low=1, solver=solver)
+    assert [s["objective"] for s in steps] == [64, 48, 48, 42]
+    assert steps[0]["prices"] == [20, 24, 20] and steps[-1]["prices"] == [14, 14, 14]
+    for s in steps[:-1]:
+        price = dict(zip("ABC", s["prices"]))
+        assert s["reduced_cost"] == 28 - sum(price[c] for c in s["new_route"]) - s["vehicle_price"] < 0
+    assert steps[-1]["new_route"] is None and set(steps[-1]["used"].values()) == {0.5}
+    two = rounds(low=2, solver=solver)[-1]
+    assert two["objective"] == 48 and sum(two["used"].values()) >= 2
+    # B can only be the first stop
+    assert not {"AB", "CB"} & set(steps[-1]["routes"])
+    assert not evaluate(hand_instance(), [[0, 1, 2, 0], [0, 3, 0]]).feasible
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_hand_example_needs_a_branch_on_the_number_of_vehicles(solver):
+    trace = []
+    r = solve_branch_price(hand_instance(), solver, trace=trace, start_routes=False)
+    assert trace[0]["objective"] == pytest.approx(64)          # one vehicle per customer: 20 + 24 + 20
+    assert r["root"]["bound"] == pytest.approx(42)             # every pair half used: 3 * 28 / 2
+    assert sum(r["root"]["values"].values()) == pytest.approx(1.5)
+    assert r["branches"] == ["vehicles"]
+    assert r["optimal"] and r["objective"] == pytest.approx(48) and len(r["routes"]) == 2
+
+
+def test_the_two_parts_of_a_split_cover_every_plan_exactly_once():
+    inst = small_instance(20, n=5, capacity=9, width=80.0)
+    solver = BranchPrice(inst)
+    from test_pricing import all_routes
+    routes = all_routes(inst)
+    plans = []
+    for k in range(1, 6):
+        for combo in itertools.combinations(routes, k):
+            seen = [j for r in combo for j in r[1:-1]]
+            if len(seen) == len(set(seen)) == 5:
+                plans.append(combo)
+    assert len(plans) > 20
+
+    def inside(plan, node):
+        arcs = {a for r in plan for a in zip(r[:-1], r[1:])}
+        return node.low <= len(plan) <= node.high and not arcs & node.forbidden
+
+    root = Node(frozenset(), 1, 5)
+    pair = next(r for r in routes if len(r) == 4)
+    by_count = solver._candidates({pair: 0.5, routes[0]: 1.0})
+    by_road = solver._candidates({pair: 0.5, routes[0]: 1.0, routes[1]: 0.5})
+    assert by_count == [1.5, pair[1:3]] and by_road == [pair[1:3]]
+    used = set()
+    for parts in (solver._split(root, by_count[0]), solver._split(root, by_road[0])):
+        for plan in plans:
+            where = [inside(plan, p) for p in parts]
+            assert sum(where) == 1, plan
+            used.add((parts[0].high, where[0]))
+    assert len(used) >= 3
+
+
 @pytest.mark.parametrize("solver", SOLVERS)
 @pytest.mark.parametrize("seed", range(8))
 def test_optimum_equals_exhaustive_search(seed, solver):
@@ -66,38 +202,6 @@ def test_customer_that_no_vehicle_can_reach_makes_the_problem_infeasible():
     assert r["status"] == "infeasible" and r["routes"] is None
 
 
-@pytest.mark.parametrize("solver", SOLVERS)
-def test_hand_example_needs_a_branch_on_the_number_of_vehicles(solver):
-    trace = []
-    r = solve_branch_price(hand_instance(), solver, trace=trace, start_routes=False)
-    assert trace[0]["objective"] == pytest.approx(64)          # one vehicle per customer: 20 + 24 + 20
-    assert r["root"]["bound"] == pytest.approx(42)             # every pair half used: 3 * 28 / 2
-    assert sum(r["root"]["values"].values()) == pytest.approx(1.5)
-    assert r["branches"] == ["vehicles"]
-    assert r["optimal"] and r["objective"] == pytest.approx(48) and len(r["routes"]) == 2
-
-
-@pytest.mark.parametrize("solver", SOLVERS)
-def test_hand_example_step_by_step(solver):
-    """The numbers of the README example, checked against the pencil-and-paper values.
-
-    The prices are not unique in the middle rounds, so only what every solver must agree on is fixed:
-    the objective values, the final prices, and that the stated reduced cost follows from the stated prices.
-    """
-    steps = rounds(low=1, solver=solver)
-    assert [s["objective"] for s in steps] == [64, 48, 48, 42]
-    assert steps[0]["prices"] == [20, 24, 20] and steps[-1]["prices"] == [14, 14, 14]
-    for s in steps[:-1]:
-        price = dict(zip("ABC", s["prices"]))
-        assert s["reduced_cost"] == 28 - sum(price[c] for c in s["new_route"]) - s["vehicle_price"] < 0
-    assert steps[-1]["new_route"] is None and set(steps[-1]["used"].values()) == {0.5}
-    two = rounds(low=2, solver=solver)[-1]
-    assert two["objective"] == 48 and sum(two["used"].values()) >= 2
-    # B can only be the first stop
-    assert not {"AB", "CB"} & set(steps[-1]["routes"])
-    assert not evaluate(hand_instance(), [[0, 1, 2, 0], [0, 3, 0]]).feasible
-
-
 @pytest.mark.parametrize("name, size", [("RC201", 1), ("R203", 3), ("RC104", 1)])
 def test_root_bound_does_not_depend_on_the_first_memory_size(name, size):
     """Starting with (almost) no memory, the sets must grow until no used route repeats a customer."""
@@ -110,12 +214,6 @@ def test_root_bound_does_not_depend_on_the_first_memory_size(name, size):
     assert small.ng.version > 0
     assert b == pytest.approx(a, abs=1e-5)
     assert all(len(set(r[1:-1])) == len(r) - 2 for r in used)
-
-
-def test_a_repeated_customer_counts_twice_in_its_row():
-    s = BranchPrice(load_truncated("R101", 5))
-    s._add((0, 2, 1, 2, 0))
-    assert s.column_of[0, 2, 1, 2, 0] == {0: 1.0, 1: 2.0, s.n: 1.0}
 
 
 @pytest.mark.parametrize("solver", SOLVERS)
@@ -151,97 +249,6 @@ def test_stopping_after_the_root_gives_a_valid_bound_and_no_false_proof():
     check(inst, r)
 
 
-def test_no_time_means_no_claim():
-    """Out of time before the first bound: only the starting plan (I1 heuristic) is left, and no proof."""
-    inst = load_truncated("R101", 25)
-    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9)
-    assert r["status"] == "time limit" and not r["optimal"] and r["bound"] == -np.inf
-    assert evaluate(inst, r["routes"]).feasible and r["objective"] > 617.1
-    r = solve_branch_price(inst, cost_step=COST_STEP, time_limit=1e-9, start_routes=False)
-    assert r["routes"] is None and r["objective"] is None and not r["optimal"]
-
-
-def test_a_partial_bound_survives_running_out_of_time(monkeypatch):
-    """If time runs out during the root, the best bound found so far is reported, not thrown away."""
-    from vrptw.pricing import Pricer, PricingTimeout
-    real, calls = Pricer.exact, []
-
-    def stop_after_two(self, *a, **k):
-        calls.append(1)
-        if len(calls) > 2:
-            raise PricingTimeout
-        return real(self, *a, **k)
-
-    monkeypatch.setattr(Pricer, "exact", stop_after_two)
-    r = solve_branch_price(load_truncated("RC201", 25), cost_step=COST_STEP)
-    assert r["status"] == "time limit" and -np.inf < r["bound"] < 360.2
-
-
-def test_bound_formula_holds_for_every_plan_and_any_prices():
-    """Weak duality checked directly: for arbitrary prices the bound is below every feasible plan."""
-    from test_pricing import all_routes, elementary_pricer, random_prices
-    inst = small_instance(4, n=4, capacity=7, width=80.0)
-    routes = all_routes(inst)
-    plans = []
-    for k in range(1, 5):
-        for combo in itertools.combinations(routes, k):
-            seen = [j for r in combo for j in r[1:-1]]
-            if len(seen) == len(set(seen)) == 4:
-                plans.append((k, evaluate(inst, combo).cost))
-    assert len(plans) > 10
-    tight = 0
-    for seed in range(12):
-        pi, sigma = random_prices(inst, seed)
-        least = elementary_pricer(inst).exact(pi, sigma)[1]
-        for low, high in ((1, 4), (2, 3), (3, 4)):
-            bound = bp._bound_value(pi, sigma, least, low, high)
-            costs = [c for k, c in plans if low <= k <= high]
-            assert bound <= min(costs) + 1e-6
-            tight += bound > 0
-    assert tight > 5
-
-
-def test_the_two_parts_of_a_split_cover_every_plan_exactly_once():
-    inst = small_instance(20, n=5, capacity=9, width=80.0)
-    solver = BranchPrice(inst)
-    from test_pricing import all_routes
-    routes = all_routes(inst)
-    plans = []
-    for k in range(1, 6):
-        for combo in itertools.combinations(routes, k):
-            seen = [j for r in combo for j in r[1:-1]]
-            if len(seen) == len(set(seen)) == 5:
-                plans.append(combo)
-    assert len(plans) > 20
-
-    def inside(plan, node):
-        arcs = {a for r in plan for a in zip(r[:-1], r[1:])}
-        return node.low <= len(plan) <= node.high and not arcs & node.forbidden
-
-    root = Node(frozenset(), 1, 5)
-    pair = next(r for r in routes if len(r) == 4)
-    by_count = solver._candidates({pair: 0.5, routes[0]: 1.0})
-    by_road = solver._candidates({pair: 0.5, routes[0]: 1.0, routes[1]: 0.5})
-    assert by_count == [1.5, pair[1:3]] and by_road == [pair[1:3]]
-    used = set()
-    for parts in (solver._split(root, by_count[0]), solver._split(root, by_road[0])):
-        for plan in plans:
-            where = [inside(plan, p) for p in parts]
-            assert sum(where) == 1, plan
-            used.add((parts[0].high, where[0]))
-    assert len(used) >= 3
-
-
-def test_bounds_are_rounded_up_only_to_possible_plan_lengths():
-    s = BranchPrice(load_truncated("C101", 10), cost_step=0.1)
-    assert s._round(191.23) == pytest.approx(191.3)
-    assert s._round(191.3) == pytest.approx(191.3)
-    assert s._round(191.3000001) == pytest.approx(191.3)      # solver noise is not a reason to go up a step
-    assert BranchPrice(load_truncated("C101", 10))._round(191.23) == 191.23
-    with pytest.raises(ValueError, match="cost_step"):
-        BranchPrice(load_solomon("C101", 10), cost_step=0.1)  # double-precision lengths have no such step
-
-
 def test_dropping_roads_keeps_every_better_plan():
     """Roads removed at the root because of the incumbent must not be needed by any optimal plan."""
     inst = load_truncated("RC101", 25)
@@ -254,10 +261,3 @@ def test_dropping_roads_keeps_every_better_plan():
     gone = fresh._drop_hopeless_roads(root, None).forbidden
     assert len(gone) > 50
     assert not gone & {a for r in optimum for a in zip(r[:-1], r[1:])}
-
-
-def test_option_checks():
-    with pytest.raises(ValueError, match="node_limit"):
-        solve_branch_price(small_instance(1), node_limit=0)
-    with pytest.raises(ValueError, match="unknown solver"):
-        solve_branch_price(small_instance(1), "simplex")

@@ -27,8 +27,14 @@ def test_missing_and_unknown_solvers_are_reported(monkeypatch):
         solvers.make_master("simplex", [1], [1])
     monkeypatch.setattr(solvers.importlib.util, "find_spec", lambda name: None)
     assert solvers.available_solvers() == ()
+    monkeypatch.setattr(solvers, "_READY", set())
     with pytest.raises(solvers.SolverError, match="coptpy"):
         solvers.solve_milp("copt", [1], np.eye(1), [0], [1], [0], [1], [1])
+
+
+def test_copt_can_be_hidden(monkeypatch):
+    monkeypatch.setenv("VRPTW_NO_COPT", "1")
+    assert solvers.available_solvers() == ("highs",)
 
 
 @pytest.mark.parametrize("solver", INSTALLED)

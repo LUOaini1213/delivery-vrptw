@@ -2,9 +2,10 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
       matrix:
@@ -32,7 +33,7 @@ jobs:
           path: artifacts/
   replay:
     # Rerun a fixed subset of the stored experiments with the current code; values must match exactly.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -51,9 +52,25 @@ jobs:
         with:
           name: vrptw-replay-${{ matrix.deps }}
           path: artifacts/
+  copt:
+    # Optional cross-check with the COPT solver, started by hand only: its Python package is size-limited
+    # and marked "for non-commercial use" without a licence file, and it does not include the licence text.
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt -r requirements-copt.txt
+      - name: solver interface, column generation and stored results with both solvers
+        env:
+          VRPTW_REQUIRE_COPT: "1"
+        run: python -m pytest -q tests/test_solvers.py tests/test_branch_price.py tests/test_colgen_results.py
   mutations:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -63,7 +80,7 @@ jobs:
       - name: mutation harness self-checks
         run: python scripts/mutation_check.py --self-test
       - name: actual assertion failures required
-        run: python scripts/mutation_check.py --workers 2 --timeout 180 --output-dir artifacts/mutations
+        run: python scripts/mutation_check.py --workers 2 --timeout 400 --output-dir artifacts/mutations
       - uses: actions/upload-artifact@v4
         if: always()
         with:

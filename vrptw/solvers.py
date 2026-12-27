@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import importlib.util
 import math
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -34,8 +35,12 @@ class SolverError(RuntimeError):
 
 
 def available_solvers() -> tuple[str, ...]:
-    """Names of the solvers whose Python package is installed, HiGHS first."""
-    return tuple(s for s in SOLVERS if importlib.util.find_spec(_PACKAGE[s]) is not None)
+    """Names of the solvers whose Python package is installed, HiGHS first.
+
+    Setting VRPTW_NO_COPT=1 hides COPT, to see what a machine without it would do.
+    """
+    hidden = {"copt"} if os.environ.get("VRPTW_NO_COPT") else set()
+    return tuple(s for s in SOLVERS if s not in hidden and importlib.util.find_spec(_PACKAGE[s]) is not None)
 
 
 _READY = set()
