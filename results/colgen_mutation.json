@@ -1,11 +1,11 @@
 {
  "what": "deliberate defects in the column-generation and arc-model code; caught = a test of the suite failed",
- "finished_at_utc": "2026-12-27T20:35:10.914736+00:00",
- "git_commit": "7dd17f1024788a2115fa2ae1ef7acba4bc2280e1",
+ "finished_at_utc": "2026-12-27T23:47:33.539360+00:00",
+ "git_commit": "70f9220f9815376ccbba0bd9db7c59c3ef9448ec",
  "suite": "only tests/test_optima.py tests/test_solvers.py tests/test_pricing.py tests/test_branch_price.py tests/test_mip_integrity.py tests/test_mip_brute.py",
- "tests_in_unchanged_copy": 239,
- "total": 34,
- "killed": 34,
+ "tests_in_unchanged_copy": 240,
+ "total": 35,
+ "killed": 35,
  "mutants": [
   {
    "id": "M23",
@@ -130,6 +130,13 @@
    "id": "M52",
    "file": "vrptw/branch_price.py",
    "defect": "bound: rounds up one step too far",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_bounds_are_rounded_up_only_to_possible_plan_lengths"
+  },
+  {
+   "id": "M69",
+   "file": "vrptw/branch_price.py",
+   "defect": "bound: the tolerance of the pricing step can lift it by a whole step",
    "status": "killed",
    "caught_by": "tests.test_branch_price::test_bounds_are_rounded_up_only_to_possible_plan_lengths"
   },

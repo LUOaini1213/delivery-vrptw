@@ -501,7 +501,7 @@ COPT 是可选的（`pip install -r requirements-copt.txt`），没装时其余�
 <!-- END:cg_machine -->
 
 <!-- BEGIN:cg_mutation -->
-测试管不管用，也检查过：在列生成和弧模型的代码里故意改坏 34 处（一次一处，本地跑，`results/colgen_mutation.json`），测试抓住 34 处。
+测试管不管用，也检查过：在列生成和弧模型的代码里故意改坏 35 处（一次一处，本地跑，`results/colgen_mutation.json`），测试抓住 35 处。
 <!-- END:cg_mutation -->
 
 ### 2 无人机变体 / Drone variant
