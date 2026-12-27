@@ -9,6 +9,7 @@ from vrptw import branch_price as bp
 from vrptw.branch_price import BranchPrice, Node, solve_branch_price
 from vrptw.brute import brute_force
 from vrptw.checker import evaluate
+from vrptw.example import hand_instance, rounds
 from vrptw.instance import load_solomon
 from vrptw.mip import solve_mip
 from vrptw.optima import COST_STEP, load_truncated, published
@@ -65,16 +66,6 @@ def test_customer_that_no_vehicle_can_reach_makes_the_problem_infeasible():
     assert r["status"] == "infeasible" and r["routes"] is None
 
 
-# the example worked by hand in the README: three customers, two fit into a vehicle
-HAND = np.array([[0, 10, 12, 10], [10, 0, 6, 8], [12, 6, 0, 6], [10, 8, 6, 0]], dtype=float)
-
-
-def hand_instance():
-    from vrptw.instance import Instance
-    return Instance("hand", 1, np.zeros((4, 2)), np.array([0, 1, 1, 1]), np.zeros(4),
-                    np.array([60, 40, 13, 40]), np.zeros(4), 2, HAND, HAND.copy())
-
-
 @pytest.mark.parametrize("solver", SOLVERS)
 def test_hand_example_needs_a_branch_on_the_number_of_vehicles(solver):
     trace = []
@@ -84,6 +75,47 @@ def test_hand_example_needs_a_branch_on_the_number_of_vehicles(solver):
     assert sum(r["root"]["values"].values()) == pytest.approx(1.5)
     assert r["branches"] == ["vehicles"]
     assert r["optimal"] and r["objective"] == pytest.approx(48) and len(r["routes"]) == 2
+
+
+@pytest.mark.parametrize("solver", SOLVERS)
+def test_hand_example_step_by_step(solver):
+    """The numbers of the README example, checked against the pencil-and-paper values.
+
+    The prices are not unique in the middle rounds, so only what every solver must agree on is fixed:
+    the objective values, the final prices, and that the stated reduced cost follows from the stated prices.
+    """
+    steps = rounds(low=1, solver=solver)
+    assert [s["objective"] for s in steps] == [64, 48, 48, 42]
+    assert steps[0]["prices"] == [20, 24, 20] and steps[-1]["prices"] == [14, 14, 14]
+    for s in steps[:-1]:
+        price = dict(zip("ABC", s["prices"]))
+        assert s["reduced_cost"] == 28 - sum(price[c] for c in s["new_route"]) - s["vehicle_price"] < 0
+    assert steps[-1]["new_route"] is None and set(steps[-1]["used"].values()) == {0.5}
+    two = rounds(low=2, solver=solver)[-1]
+    assert two["objective"] == 48 and sum(two["used"].values()) >= 2
+    # B can only be the first stop
+    assert not {"AB", "CB"} & set(steps[-1]["routes"])
+    assert not evaluate(hand_instance(), [[0, 1, 2, 0], [0, 3, 0]]).feasible
+
+
+@pytest.mark.parametrize("name, size", [("RC201", 1), ("R203", 3), ("RC104", 1)])
+def test_root_bound_does_not_depend_on_the_first_memory_size(name, size):
+    """Starting with (almost) no memory, the sets must grow until no used route repeats a customer."""
+    inst = load_truncated(name, 15)
+    full = BranchPrice(inst, ng_size=15, ng_max=15)
+    small = BranchPrice(inst, ng_size=size, ng_max=15)
+    root = Node(frozenset(), 1, full.fleet)
+    a, _ = full.column_generation(root)
+    b, used = small.column_generation(root)
+    assert small.ng.version > 0
+    assert b == pytest.approx(a, abs=1e-5)
+    assert all(len(set(r[1:-1])) == len(r) - 2 for r in used)
+
+
+def test_a_repeated_customer_counts_twice_in_its_row():
+    s = BranchPrice(load_truncated("R101", 5))
+    s._add((0, 2, 1, 2, 0))
+    assert s.column_of[0, 2, 1, 2, 0] == {0: 1.0, 1: 2.0, s.n: 1.0}
 
 
 @pytest.mark.parametrize("solver", SOLVERS)

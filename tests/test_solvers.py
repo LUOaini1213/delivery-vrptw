@@ -72,6 +72,20 @@ def test_growing_master_has_correct_duals_after_every_addition(solver):
 
 
 @pytest.mark.parametrize("solver", INSTALLED)
+def test_trial_solves_answer_the_restricted_question_and_leave_the_master_unchanged(solver):
+    lp = solvers.make_master(solver, [1, 1, 1, 0], [1, 1, 1, 3])
+    lp.add_columns([20, 24, 20, 28, 28, 28],
+                   [{**{r: 1.0 for r in rows}, 3: 1.0} for rows in ((0,), (1,), (2,), (0, 1), (1, 2), (0, 2))])
+    assert lp.solve()[0] == pytest.approx(42)
+    assert lp.solve_restricted([], 3, 2, 3) == pytest.approx(48)          # at least two vehicles
+    assert lp.solve()[0] == pytest.approx(42)
+    assert lp.solve_restricted([5], 3, 0, 3) == pytest.approx(48)         # without the pair (0, 2)
+    assert lp.solve()[0] == pytest.approx(42)
+    assert lp.solve_restricted([3, 4, 5], 3, 0, 2) == np.inf              # three single trips need three vehicles
+    assert lp.solve()[0] == pytest.approx(42)
+
+
+@pytest.mark.parametrize("solver", INSTALLED)
 @pytest.mark.parametrize("name", ["C101", "R101", "RC201"])
 def test_arc_model_has_the_same_optimum_in_every_solver(solver, name):
     inst = load_truncated(name, 6)

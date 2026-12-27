@@ -117,13 +117,13 @@ def finished(stage):
     return {r["instance"]: r for r in rows}
 
 
-def run_stage(stage):
+def run_stage(stage, machine):
     names, job = STAGES[stage]
     done = finished(stage)
     WORK.mkdir(parents=True, exist_ok=True)
     meta = WORK / f"{stage}.meta.json"
     if not meta.exists():
-        write_json(meta, {"machine": {**machine_info(), **{f"{s}_version": solver_version(s) for s in available_solvers()}}})
+        write_json(meta, {"machine": machine})
     for name in names:
         if name in done:
             continue
@@ -158,11 +158,13 @@ def main():
     ap.add_argument("--assemble", action="store_true")
     a = ap.parse_args()
     if not a.assemble:
+        # taken once at the start: this is the code that all stages of this process run
+        machine = {**machine_info(), **{f"{s}_version": solver_version(s) for s in available_solvers()}}
         for stage in a.stage or STAGES:
             if "copt" in stage or stage == "solvers10":
                 if "copt" not in available_solvers():
                     raise SystemExit(f"stage {stage} needs coptpy (pip install -r requirements-copt.txt)")
-            run_stage(stage)
+            run_stage(stage, machine)
     if a.assemble or not a.stage:
         assemble()
 
