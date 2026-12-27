@@ -55,6 +55,8 @@ def summary(d):
         "arc_match": sum(abs(arc[n]["distance"] - p25[n]["optimum"]) < 1e-6 for n in arc if arc[n]["optimal"]),
         "bp_gap": float(np.mean([gap(bp[n]["root_bound"], p25[n]["optimum"]) for n in bp])),
         "bp_gap_max": max((gap(bp[n]["root_bound"], p25[n]["optimum"]), n) for n in bp),
+        "arc_open": sum(not r["optimal"] for r in arc.values()),
+        "arc_open_gap": float(np.mean([gap(arc[n]["bound"], p25[n]["optimum"]) for n in arc if not arc[n]["optimal"]])),
         "arc_gap": float(np.mean([gap(arc[n]["relaxation"], p25[n]["optimum"]) for n in arc])),
         "tight": sum(abs(bp[n]["root_bound"] - p25[n]["optimum"]) < 1e-4 for n in bp),
         "root_same": sum(up(bp[n]["root_bound"]) == p25[n]["root_bound"] for n in bp),
@@ -85,7 +87,8 @@ def block_lead(d):
     s = summary(d)
     return (f"最近加入的部分：用列生成（一条路线当作一个变量，边算边添路线）求解同一个问题。25 个客户的 {s['n25']} 个公开算例，"
             f"计算时间上限相同（每个 {d['cpu_limit_seconds']:.0f} 秒），原来的整数规划证明最优 {s['arc']} 个，列生成证明 {s['bp']} 个，"
-            f"其中 {s['match']} 个与文献公布的最优值相同。最大的局限：程序是纯 Python，50 个客户只做了时间窗窄的 {s['n50']} 个，"
+            f"其中 {s['match']} 个与文献公布的最优值相同。那个整数规划是本项目自己写的基本写法，没有另加割平面，"
+            f"所以比的是两种写法，不是求解器的好坏。最大的局限：程序是纯 Python，50 个客户只做了时间窗窄的 {s['n50']} 个，"
             f"证明了 {s['bp50']} 个；时间窗宽的 50 客户算例没有做。详见[下文](#1c-列生成把一条路线当作一个变量)。")
 
 
@@ -98,8 +101,8 @@ def block_example(d):
     first, last = d["one_vehicle_or_more"][0], d["one_vehicle_or_more"][-1]
     two = d["two_vehicles_or_more"][-1]
     text = table(["轮次", "手里的路线", "线性规划的总距离", "价格 A / B / C", "用了哪些路线", "最划算的新路线（检验数）"], rows)
-    return (text + f"\n\n下限从 {first['objective']:g} 降到 {last['objective']:g} 就停了：再也没有检验数为负的路线。"
-            f"这时三条双客户路线各用一半，合计 {sum(last['used'].values()):g} 辆车，不是真能执行的方案。"
+    return (text + f"\n\n线性规划的总距离从 {first['objective']:g} 降到 {last['objective']:g} 就停了：再也没有检验数为负的路线，"
+            f"这时 {last['objective']:g} 才是下限（前几轮的数只是手里这几条路线能做到的，不是下限）。这时三条双客户路线各用一半，合计 {sum(last['used'].values()):g} 辆车，不是真能执行的方案。"
             f"于是按车辆数分成两半：只用 1 辆装不下 3 件货，没有方案；至少 2 辆时再做一遍列生成，下限变成 {two['objective']:g}。"
             f"手里已有总距离 {two['objective']:g} 的方案（{'、'.join(two['used'])}），上下相等，证明最优。")
 
@@ -151,13 +154,15 @@ def block_findings(d):
     slow = sorted(bp.values(), key=lambda r: -r["cpu_seconds"])[:3]
     lines = [
         f"- 证明能力：弧模型 {s['arc']}/{s['n25']}，列生成 {s['bp']}/{s['n25']}。弧模型证明的 {s['arc']} 个里 {s['arc_match']} 个与公布值相同，"
-        f"列生成证明的 {s['bp']} 个里 {s['match']} 个与公布值相同。1a 里同一个弧模型证明了 {old} 个，和这里不同，"
-        "是因为距离口径、HiGHS 版本和计时办法都不一样。",
+        f"列生成证明的 {s['bp']} 个里 {s['match']} 个与公布值相同。1a 里弧模型证明了 {old} 个，"
+        "但那是较早的版本（提交 `24d7d0f`，还没有连通流约束），距离口径、HiGHS 版本、计时办法和同时跑的进程数也不同，"
+        "两个数不能直接比。",
         f"- 原因在下限：弧模型去掉整数要求后，下限平均比最优值低 {s['arc_gap']:.1f}%；列生成平均只低 {s['bp_gap']:.2f}%，"
-        f"有 {s['tight']} 个算例的下限直接等于最优值，不用再分。差得最多的是 {s['bp_gap_max'][1]}（{s['bp_gap_max'][0]:.1f}%）。",
+        f"有 {s['tight']} 个算例的下限直接等于最优值，不用再分，差得最多的是 {s['bp_gap_max'][1]}（{s['bp_gap_max'][0]:.1f}%）。"
+        f"弧模型没证明完的 {s['arc_open']} 个，时间用完时下限平均还低 {s['arc_open_gap']:.1f}%。",
         f"- 与文献公布的同类下限（向上取到一位小数）对照：25 客户 {s['root_same']}/{s['n25']} 个完全相同，50 客户 {s['root_same50']}/{s['n50']} 个。"
         + (f"不同的 {len(s['root_low50'])} 个（{'、'.join(s['root_low50'])}）都是这里偏低，最多低 {s['root_low50_max']:.1f}："
-           "这几个算例的货量要精细计，每个客户最多只能记住 10 个，放松得稍多。" if s["root_low50"] else ""),
+           "这几个算例的货量要精细计，每个客户最多只能记住 10 个（连自己在内），放松得稍多。" if s["root_low50"] else ""),
         f"- ALNS：25 客户 {s['alns_hit']}/{s['n25']} 个算例在 5 次运行里至少有一次找到最优，所有运行平均多走 {s['alns_gap']:.2f}%，"
         f"最差的一次多走 {s['alns_worst'][0]:.1f}%（{s['alns_worst'][1]}）。5 次都没找到最优的是 {'、'.join(s['alns_miss']) or '（没有）'}，"
         f"其中 {len(s['alns_miss_unproven'])} 个弧模型在限时内也证明不了最优，在这个仓里要靠列生成才知道差了多少。",
@@ -202,17 +207,19 @@ def _detail(d, n, stage, alns_stage, arc_stage):
     rows = []
     for name, r in bp.items():
         a = arc[name]
-        arc_cell = f"{a['relaxation']:.1f}"
+        arc_cells = [f"{a['relaxation']:.1f}"]
         if "optimal" in a:
-            mip = "-" if a["distance"] is None else f"{a['distance']:.1f}"
-            arc_cell += f" / {mip}" + ("（证明）" if a["optimal"] else "")
+            plan = "-" if a["distance"] is None else f"{a['distance']:.1f}"
+            arc_cells += ["-" if a["bound"] is None else f"{a['bound']:.1f}", plan + ("（证明）" if a["optimal"] else "")]
         rows.append([name, f"{p[name]['optimum']:.1f}", f"{r['distance']:.1f}" + ("（证明）" if r["optimal"] else ""),
                      f"{r['bound']:.1f}", "-" if r["root_bound"] is None else f"{r['root_bound']:.2f}",
                      "-" if p[name]["root_bound"] is None else f"{p[name]['root_bound']:.1f}", r["nodes"], r["columns"],
-                     f"{r['cpu_seconds']:.0f}", arc_cell, f"{min(x['distance'] for x in alns[name]['alns']):.1f}"])
+                     f"{r['cpu_seconds']:.0f}", *arc_cells, f"{min(x['distance'] for x in alns[name]['alns']):.1f}"])
     head = ["算例", "公布最优", "列生成的方案", "最后的下限", "第一层下限", "文献的同类下限", "节点", "路线数", "处理器秒",
-            "弧模型：下限" + (" / 方案" if n == 25 else ""), "ALNS 最好"]
-    return f"<details><summary>{n} 个客户逐个算例</summary>\n\n{table(head, rows)}\n\n</details>"
+            "弧模型：去掉整数要求的下限", *(["弧模型：停下时的下限", "弧模型的方案"] if n == 25 else []), "ALNS 最好"]
+    note = ("“第一层下限”和“弧模型：去掉整数要求的下限”是同一类数：还没有分支时的下限。"
+            + ("“最后的下限”和“弧模型：停下时的下限”是另一类：分支以后、证明完或时间用完时的下限。" if n == 25 else ""))
+    return f"<details><summary>{n} 个客户逐个算例</summary>\n\n{table(head, rows)}\n\n{note}\n\n</details>"
 
 
 def block_detail(d):
@@ -237,7 +244,7 @@ def block_en(d):
     s = summary(d)
     return (f"- Column generation with branch and price (first 25 customers, distances truncated to one decimal, "
             f"{d['cpu_limit_seconds']:.0f} CPU seconds per instance): {s['bp']}/{s['n25']} optima proven against {s['arc']}/{s['n25']} for the arc-based "
-            f"MIP, {s['match']} of them equal to the published optimum; the root bound is {s['bp_gap']:.2f}% below the optimum on average "
+            f"MIP (a basic formulation written for this project, no cuts added), {s['match']} of them equal to the published optimum; the root bound is {s['bp_gap']:.2f}% below the optimum on average "
             f"against {s['arc_gap']:.1f}%. With 50 customers, narrow windows only: {s['bp50']}/{s['n50']} proven.")
 
 
