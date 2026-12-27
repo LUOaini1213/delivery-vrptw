@@ -271,3 +271,12 @@ def test_dropping_roads_keeps_every_better_plan():
     gone = fresh._drop_hopeless_roads(root, None).forbidden
     assert len(gone) > 50
     assert not gone & {a for r in optimum for a in zip(r[:-1], r[1:])}
+
+
+def test_settings_are_those_stated_in_the_readme():
+    """README 1c: 10 customers remembered at first, at most 13, or 10 where loads need fine counting; areas up to 12."""
+    limits = {name: BranchPrice(load_truncated(name, 50)).ng.max_size for name in ("C101", "R101", "RC101")}
+    assert limits == {"C101": 13, "R101": 10, "RC101": 13}
+    s = BranchPrice(load_truncated("R208", 25))
+    assert s.ng.max_size == 13 and {s.ng.size(i) for i in s.data.cust} == {10}
+    assert {len(a) for a in s.areas} == set(range(2, 13)) and s.trials == 60

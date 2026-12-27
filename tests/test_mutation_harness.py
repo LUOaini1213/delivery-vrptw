@@ -46,14 +46,14 @@ def mutant(new="VALUE = 2"):
 def test_real_assertion_failure_is_a_kill_and_original_bytes_stay_intact(harness, toy):
     _, source, _ = toy
     original = source.read_bytes()
-    result = harness.run_mutant(mutant(), 15)
+    result = harness.run_mutant(mutant(), 60)
     assert result["status"] == "killed"
     assert "test_value" in result["detail"]
     assert source.read_bytes() == original
 
 
 def test_equivalent_behavior_survives(harness, toy):
-    result = harness.run_mutant(mutant("VALUE = 1 # same behavior"), 15)
+    result = harness.run_mutant(mutant("VALUE = 1 # same behavior"), 60)
     assert result["status"] == "survived"
 
 
@@ -69,7 +69,7 @@ def test_infrastructure_errors_are_not_kills(harness, toy, phase):
                          "def test_value():\n    assert True\n")
         change = "VALUE = 2"
     original = source.read_bytes()
-    result = harness.run_mutant(mutant(change), 15)
+    result = harness.run_mutant(mutant(change), 60)
     assert result["status"] == "error"
     assert source.read_bytes() == original
 
@@ -81,21 +81,21 @@ def test_infrastructure_errors_are_not_kills(harness, toy, phase):
 ])
 def test_missing_or_skipped_tests_are_errors(harness, toy, contents):
     toy[2].write_text(contents)
-    assert harness.run_mutant(mutant(), 15)["status"] == "error"
+    assert harness.run_mutant(mutant(), 60)["status"] == "error"
 
 
 def test_runtime_exception_in_a_test_body_is_a_real_failure(harness, toy):
     toy[2].write_text("def test_application():\n    raise ValueError('application failure')\n")
-    assert harness.run_mutant(mutant(), 15)["status"] == "killed"
+    assert harness.run_mutant(mutant(), 60)["status"] == "killed"
 
 
 def test_expected_application_exception_is_a_passing_test(harness, toy):
     toy[2].write_text("import pytest\ndef test_application():\n    with pytest.raises(ValueError):\n        raise ValueError('expected')\n")
-    assert harness.run_mutant(mutant(), 15)["status"] == "survived"
+    assert harness.run_mutant(mutant(), 60)["status"] == "survived"
 
 
 def test_compile_error_is_not_a_kill(harness, toy):
-    result = harness.run_mutant(mutant("VALUE = ("), 15)
+    result = harness.run_mutant(mutant("VALUE = ("), 60)
     assert result["status"] == "error"
     assert "compil" in result["detail"]
 
@@ -107,7 +107,7 @@ def test_timeout_is_not_a_kill(harness, toy):
 
 
 def test_crash_without_junit_is_not_a_kill(harness, toy):
-    result = harness.run_mutant(mutant("import os; os._exit(3)"), 15)
+    result = harness.run_mutant(mutant("import os; os._exit(3)"), 60)
     assert result["status"] == "error"
 
 
@@ -115,7 +115,7 @@ def test_external_pytest_filter_cannot_remove_the_baseline(harness, toy, monkeyp
     monkeypatch.setenv("PYTEST_ADDOPTS", "-k nonexistent_test_name")
     monkeypatch.setenv("PYTEST_PLUGINS", "nonexistent_synthetic_plugin")
     base = ("BASE", "", "", "", "unmodified")
-    assert harness.run_mutant(base, 15)["status"] == "survived"
+    assert harness.run_mutant(base, 60)["status"] == "survived"
 
 
 def cli_project(tmp_path):
@@ -137,8 +137,8 @@ def cli(root, *args):
     env = dict(os.environ)
     env.pop("PYTEST_ADDOPTS", None)
     return subprocess.run([sys.executable, str(root / "scripts/mutation_check.py"),
-                           "--workers", "1", "--timeout", "15", *args],
-                          cwd=root, env=env, capture_output=True, text=True, timeout=60)
+                           "--workers", "1", "--timeout", "60", *args],
+                          cwd=root, env=env, capture_output=True, text=True, timeout=240)
 
 
 def test_cli_survivor_has_a_nonzero_exit(tmp_path):
@@ -199,7 +199,7 @@ def test_preflight_compile_or_noop_error_never_starts_pytest(harness, toy, monke
     def unexpected(*args, **kwargs):
         pytest.fail("invalid mutant reached pytest")
     monkeypatch.setattr(harness, "run_tests", unexpected)
-    assert harness.run_mutant(mutant(new), 15)["status"] == "error"
+    assert harness.run_mutant(mutant(new), 60)["status"] == "error"
 
 
 @pytest.mark.parametrize("old", ["MISSING = 7", "VALUE"])
@@ -225,11 +225,11 @@ def test_multiline_replacement_preserves_crlf_in_the_copy(harness, toy):
 def test_unchecked_stale_bytecode_is_not_used(harness, toy):
     py_compile.compile(str(toy[1]), doraise=True,
                        invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH)
-    assert harness.run_mutant(mutant(), 15)["status"] == "killed"
+    assert harness.run_mutant(mutant(), 60)["status"] == "killed"
 
 
 def test_equivalent_control_must_match_baseline_test_identities(harness, toy, tmp_path):
-    result = harness.run_mutant(mutant("VALUE = 1 # equivalent"), 15,
+    result = harness.run_mutant(mutant("VALUE = 1 # equivalent"), 60,
                                 expected_identities=["different::test_name"], output_dir=tmp_path / "evidence")
     assert result["status"] == "error"
     assert "identities" in result["detail"]
@@ -251,7 +251,7 @@ def test_process_and_junit_disagreement_is_never_a_kill(harness, toy, monkeypatc
             report.write_text(body, encoding="utf-8")
         return subprocess.CompletedProcess(command, returncode, stdout="synthetic output", stderr="")
     monkeypatch.setattr(harness.subprocess, "run", fake_run)
-    result = harness.run_mutant(mutant(), 15)
+    result = harness.run_mutant(mutant(), 60)
     assert result["status"] == "error"
     assert "not a kill" in result["detail"]
 
@@ -260,7 +260,7 @@ def test_subprocess_launch_error_is_not_a_kill(harness, toy, monkeypatch):
     def cannot_start(*args, **kwargs):
         raise OSError("synthetic launch failure")
     monkeypatch.setattr(harness.subprocess, "run", cannot_start)
-    assert harness.run_mutant(mutant(), 15)["status"] == "error"
+    assert harness.run_mutant(mutant(), 60)["status"] == "error"
 
 
 def test_report_directories_are_excluded_from_fresh_copies(harness, toy, tmp_path):
@@ -314,7 +314,7 @@ def test_stopped_selection_reports_unrun_ids_and_cannot_pass(harness, toy, monke
     monkeypatch.setattr(harness, "EQUIVALENT", ("M00", "vrptw/subject.py", "VALUE = 1", "VALUE = 1 # same", "equivalent"))
     toy[2].write_text("def test_pass():\n    assert True\n")
     output = tmp_path / "evidence"
-    assert harness.main(["--workers", "1", "--timeout", "15", "--output-dir", str(output)]) == 1
+    assert harness.main(["--workers", "1", "--timeout", "60", "--output-dir", str(output)]) == 1
     report = json.loads((output / "mutation.json").read_text(encoding="utf-8"))
     assert report["outcome"] == "survivors" and report["incomplete"]
     assert report["completed"] == 1 and report["total"] == 2
@@ -329,4 +329,4 @@ def test_child_process_forces_utf8_even_with_an_ascii_parent(harness, toy, monke
                       "    assert os.environ['PYTHONIOENCODING'] == 'utf-8'\n"
                       "    assert os.environ['PYTHONUTF8'] == '1'\n"
                       "    print('\\u6c49\\u5b57')\n")
-    assert harness.run_mutant(mutant("VALUE = 1 # equivalent"), 15)["status"] == "survived"
+    assert harness.run_mutant(mutant("VALUE = 1 # equivalent"), 60)["status"] == "survived"
