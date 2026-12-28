@@ -122,6 +122,65 @@ MUTANTS = [
      "singleton completion: ignores feasible alternative depots"),
     ("M40", "vrptw/alns.py", "sol = Solution([Route(inst, nodes) for nodes in initial_routes], start.unassigned)",
      "sol = start.copy()", "ALNS: keeps initial routes' stale caches after the model changes"),
+    # column generation and branch and price
+    ("M41", "vrptw/pricing.py", "tab[sup, q:] = np.minimum(tab[sup, q:], rc)", "tab[sup, :] = np.minimum(tab[sup, :], rc)",
+     "pricing: dominance ignores that the other label has more room left"),
+    ("M42", "vrptw/pricing.py", "got = np.array(sorted(idx | sum(c) for r in range(len(free) + 1) for c in combinations(free, r)))",
+     "got = np.arange(1 << k)", "pricing: dominance ignores which customers are still allowed"),
+    ("M43", "vrptw/pricing.py", "                if t2 > dj:", "                if t2 > dj + 0.1:",
+     "pricing: arrives a tenth of a time unit after the window has closed"),
+    ("M44", "vrptw/pricing.py", "                if t2 < rj:\n                    t2 = rj\n", "",
+     "pricing: starts serving before the window opens"),
+    ("M45", "vrptw/pricing.py", "k = bisect_right(bk, H - t2 + TIME_TOL)", "k = bisect_right(bk, H - t2 - 3.0)",
+     "pricing: completion bound overlooks the tightest completions"),
+    ("M46", "vrptw/pricing.py", "bk, bv, -RC_EPS - pi[j - 1], *reach[j]", "bk, bv, -RC_EPS - 2 * pi[j - 1], *reach[j]",
+     "pricing: completion bound adds a customer's price back twice and discards good routes"),
+    ("M47", "vrptw/pricing.py", "pairs = sorted((M[i, k] - due[k], bit[k])", "pairs = sorted((M[i, k] - due[k] + 8.0, bit[k])",
+     "pricing: forgets visited customers that could still be reached again"),
+    ("M48", "vrptw/pricing.py", "home[i] = (c, due[0] - t + TIME_TOL)", "home[i] = (c, due[0] + TIME_TOL)",
+     "pricing: ignores the drive home when checking the depot's closing time"),
+    ("M49", "vrptw/pricing.py", "if ((i, j) if way is d.forward else (j, i)) in forbidden:", "if (i, j) in forbidden:",
+     "pricing: backward sweep forbids the opposite roads"),
+    ("M50", "vrptw/branch_price.py", "return float(np.sum(pi)) + min(low * m, high * m)",
+     "return float(np.sum(pi)) + max(low * m, high * m)", "bound: takes the wrong end of the vehicle range"),
+    ("M51", "vrptw/branch_price.py", "    m = sigma + min(min_rc, 0.0)\n", "    m = sigma\n",
+     "bound: pretends that no attractive route is left"),
+    ("M52", "vrptw/branch_price.py", "return math.ceil(bound / self.step - STEP_SLACK) * self.step",
+     "return math.ceil(bound / self.step + 1.0) * self.step", "bound: rounds up one step too far"),
+    ("M69", "vrptw/branch_price.py", "STEP_SLACK = 1e-3", "STEP_SLACK = 1e-5",
+     "bound: the tolerance of the pricing step can lift it by a whole step"),
+    ("M53", "vrptw/branch_price.py", "return self._round(bound) >= self.best_cost - 1e-6",
+     "return self._round(bound) >= self.best_cost - 5.0", "search: gives up on parts that can still hold a better plan"),
+    ("M54", "vrptw/branch_price.py", "replace(node, low=f + 1, depth=node.depth + 1)", "replace(node, low=f + 2, depth=node.depth + 1)",
+     "split: plans with one particular number of vehicles are lost"),
+    ("M55", "vrptw/branch_price.py", "if (p == i) != (q == j)}", "if (p == i) or (q == j)}",
+     "split: the part that must use a road also forbids it"),
+    ("M56", "vrptw/branch_price.py", "col[j - 1] = col.get(j - 1, 0.0) + 1.0", "col[j - 1] = 1.0",
+     "master: a route that repeats a customer counts it once"),
+    ("M57", "vrptw/branch_price.py", 'status = "time limit"', 'status = "optimal"',
+     "search: running out of time is reported as a proof"),
+    ("M58", "vrptw/branch_price.py", "self._closed(base + rc - self.n * RC_EPS)", "self._closed(base + 2.0 * rc)",
+     "search: removes roads that a better plan may need"),
+    ("M59", "vrptw/branch_price.py", "for mid in r[last[j] + 1:pos]:", "for mid in r[last[j] + 2:pos]:",
+     "column generation: a customer visited again after one stop is not noticed"),
+    ("M60", "vrptw/solvers.py", "        self.h.changeRowBounds(row, *old)\n", "",
+     "HiGHS master: trial bounds on the number of vehicles are left in place"),
+    ("M61", "vrptw/optima.py", "return np.floor(np.asarray(matrix, dtype=float) * f + 1e-9) / f",
+     "return np.rint(np.asarray(matrix, dtype=float) * f) / f", "distances are rounded instead of truncated"),
+    ("M62", "vrptw/mip.py", "bound=float(res.fun) if status == 0 else None)", "bound=float(res.fun) * 1.02 if status == 0 else None)",
+     "arc model: the reported relaxation is higher than it is"),
+    ("M63", "vrptw/branch_price.py", "sum([i not in area and j in area for i, j in zip(r[:-1], r[1:])])",
+     "sum([j in area for i, j in zip(r[:-1], r[1:])])", "areas: counts customers served instead of entries"),
+    ("M64", "vrptw/branch_price.py", "extra = sum(min(low * p, high * p)", "extra = sum(max(low * p, high * p)",
+     "areas: their rules add too much to the bound"),
+    ("M65", "vrptw/pricing.py", "c -= credit[i][j] if way is d.forward else credit[j][i]", "c -= credit[i][j]",
+     "areas: the backward sweep credits the opposite road"),
+    ("M66", "vrptw/branch_price.py", "for new_low, new_high in ((low, f), (f + 1, high)):",
+     "for new_low, new_high in ((low, f), (f + 2, high)):", "split: plans with one particular number of visits are lost"),
+    ("M67", "vrptw/solvers.py", "        self.h.deleteRows(1, np.array([self.m], dtype=np.int32))\n", "",
+     "HiGHS master: a trial rule is never removed"),
+    ("M68", "vrptw/branch_price.py", "max(1, math.ceil(need - 1e-9))", "max(1, math.ceil(need - 1e-9) + 1)",
+     "areas: demands one visit more than the load requires"),
 ]
 EQUIVALENT = ("M00", "vrptw/checker.py", "EPS = 1e-6\n", "EPS = 1e-6  # equivalent mutant\n",
               "equivalent mutant (comment only) - must SURVIVE")
@@ -248,7 +307,8 @@ def run_tests(workdir: Path, timeout: float, output_dir: Path, *, tests="tests",
                PYTHONPYCACHEPREFIX=str(output_dir / "pycache"), PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
                PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     command = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-               f"--junitxml={report}", str(tests)]
+               f"--junitxml={report}", *([tests] if isinstance(tests, (str, Path)) else tests)]
+    command = [str(part) for part in command]
     if fail_fast:
         command.append("-x")
     try:
@@ -266,7 +326,7 @@ def run_tests(workdir: Path, timeout: float, output_dir: Path, *, tests="tests",
     return verdict
 
 
-def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=None, excluded_paths=()):
+def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=None, excluded_paths=(), tests="tests"):
     root = Path(root or ROOT).resolve()
     mid, filename, _, _, desc = m
     started = time.monotonic()
@@ -286,7 +346,7 @@ def run_mutant(m, timeout, *, root=None, output_dir=None, expected_identities=No
                 result.update(original_sha256=hashlib.sha256(raw).hexdigest(),
                               mutated_sha256=hashlib.sha256(changed).hexdigest())
                 path.write_bytes(changed)
-            verdict = run_tests(workdir, timeout, evidence_dir, fail_fast=mid not in {"BASE", "M00"})
+            verdict = run_tests(workdir, timeout, evidence_dir, tests=tests, fail_fast=mid not in {"BASE", "M00"})
             if (expected_identities is not None and verdict["status"] == "survived"
                     and verdict["identities"] != expected_identities):
                 raise HarnessError("passing test identities differ from the baseline; not a valid survivor")
@@ -321,7 +381,7 @@ def save_report(directory: Path, report):
     temporary.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     temporary.replace(target)
     lines = ["# Mutation testing", "", f"Outcome: **{report['outcome']}**; exit code {report['exit_code']}.",
-             "Full pytest suite in fresh copies. Only actual JUnit test failures count as kills.",
+             f"Suite: {report['suite']}, run in fresh copies. Only actual JUnit test failures count as kills.",
              "Skipped/missing tests, collection/setup errors, timeouts and report disagreement are errors.",
              "Baseline and equivalent controls must pass with identical test identities.", "",
              f"Selected mutants: {len(report['selected_ids'])}; killed: {report['killed']}.",
@@ -351,6 +411,9 @@ def main(argv=None):
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--timeout", type=float, default=900)
     ap.add_argument("--only", nargs="+")
+    ap.add_argument("--part", metavar="K/N", help="run only every N-th mutant, starting with the K-th (to split a run)")
+    ap.add_argument("--tests", nargs="+", default=["tests"],
+                    help="test files to run instead of the whole suite; a defect they catch is caught by the suite too")
     ap.add_argument("--output-dir", type=Path)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--self-test", action="store_true")
@@ -366,6 +429,14 @@ def main(argv=None):
             ap.error("--self-test cannot be combined with --only or --output-dir")
         return self_test(a.timeout)
     mutants = [m for m in MUTANTS if a.only is None or m[0] in a.only]
+    if a.part is not None:
+        try:
+            part, parts = (int(v) for v in a.part.split("/"))
+        except ValueError:
+            ap.error("--part must look like 1/3")
+        if not 1 <= part <= parts:
+            ap.error("--part K/N needs 1 <= K <= N")
+        mutants = mutants[part - 1::parts]
     if not mutants:
         ap.error("no mutants selected")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -378,7 +449,7 @@ def main(argv=None):
               "python": sys.version, "executable": sys.executable, "source_root": str(ROOT.resolve()),
               "output_dir": str(output_dir), "selected_ids": [m[0] for m in mutants],
               "partial": len(mutants) != len(MUTANTS), "workers": a.workers, "timeout": a.timeout,
-              "suite": "tests (all tests; no deselection)", "baseline": None, "equivalent": None,
+              "suite": ("tests (all tests; no deselection)" if a.tests == ["tests"] else "only " + " ".join(a.tests)), "baseline": None, "equivalent": None,
               "mutants": [], "killed": 0, "total": len(mutants), "history": HISTORY,
               "completed": 0, "incomplete": True, "unrun_ids": [m[0] for m in mutants],
               "outcome": "error", "exit_code": 2}
@@ -389,13 +460,13 @@ def main(argv=None):
         if a.preflight:
             report.update(outcome="preflight_passed", exit_code=0)
         else:
-            base = run_mutant(BASELINE, a.timeout, output_dir=output_dir / "BASE", excluded_paths=[output_dir])
+            base = run_mutant(BASELINE, a.timeout, output_dir=output_dir / "BASE", excluded_paths=[output_dir], tests=a.tests)
             report["baseline"] = base
             print("baseline:", base["status"], base["detail"], flush=True)
             if base["status"] != "survived":
                 raise HarnessError("unmodified baseline must pass without skips")
             equivalent = run_mutant(EQUIVALENT, a.timeout, output_dir=output_dir / "M00",
-                                    expected_identities=base["identities"], excluded_paths=[output_dir])
+                                    expected_identities=base["identities"], excluded_paths=[output_dir], tests=a.tests)
             report["equivalent"] = equivalent
             print("equivalent mutant:", equivalent["status"], equivalent["detail"], flush=True)
             if equivalent["status"] != "survived":
@@ -403,7 +474,7 @@ def main(argv=None):
             results = run_batches(mutants, a.workers,
                                   lambda m: run_mutant(m, a.timeout, output_dir=output_dir / m[0],
                                                        expected_identities=base["identities"],
-                                                       excluded_paths=[output_dir]))
+                                                       excluded_paths=[output_dir], tests=a.tests))
             for result in results:
                 report["mutants"].append(result)
                 print(result["id"], result["status"], result["detail"], flush=True)

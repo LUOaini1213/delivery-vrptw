@@ -1,0 +1,921 @@
+{
+ "what": "published optimal values (total distance, number of vehicles free) for the first 25 and 50 customers of the Solomon instances",
+ "convention": "every distance truncated to one decimal; travel time = truncated distance",
+ "convention_note": "Neither source states the truncation rule in its text; it is the convention of this literature (the same rule is used in the DIMACS 2021-22 VRPTW challenge, see PyVRP, arXiv:2403.13795, section 2.3). This repository checks it by result: with this rule our proven optima are compared with the table, with double precision they differ (C101, 25 customers: 191.3 against 191.81).",
+ "sources": {
+  "primary": {
+   "fields": "optimum, root_bound (lower bound at the root for elementary routes, column 'with ESPPRC, LB'), root_nodes (branch tree nodes, same column group), first_solved_by",
+   "title": "Jepsen, Petersen, Spoorendonk, Pisinger (2006), A non-robust branch-and-cut-and-price algorithm for the vehicle routing problem with time windows, DIKU Technical Report 06/03, Tables 6 and 7",
+   "url": "https://di.ku.dk/forskning/Publikationer/tekniske_rapporter/tekniske-rapporter-2006/06-03.pdf",
+   "viewed": "2026-12-27",
+   "sha256": "088b531eb98615c17fb74a422e48ee3ecee964928bcd1e6f8253f71049e6bae3"
+  },
+  "second": {
+   "fields": "second_source, second_source_vehicles (column 'Best Known')",
+   "title": "PUC-Rio dissertation, certificacao digital 1021781/CA, chapter VI, Tables VI.1 to VI.4",
+   "url": "https://www.maxwell.vrac.puc-rio.br/23834/23834_7.PDF",
+   "viewed": "2026-12-27",
+   "sha256": "c00ab4a8e21778f1ea157c5c0b7a5ef4eb86109b662df5aadeffb96eff9b7bdb"
+  }
+ },
+ "instances": {
+  "25": {
+   "R101": {
+    "optimum": 617.1,
+    "root_bound": 617.1,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 617.1,
+    "second_source_vehicles": 8
+   },
+   "R102": {
+    "optimum": 547.1,
+    "root_bound": 546.4,
+    "root_nodes": 3,
+    "first_solved_by": "KDMSS",
+    "second_source": 547.1,
+    "second_source_vehicles": 7
+   },
+   "R103": {
+    "optimum": 454.6,
+    "root_bound": 454.6,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 454.6,
+    "second_source_vehicles": 5
+   },
+   "R104": {
+    "optimum": 416.9,
+    "root_bound": 416.9,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 416.9,
+    "second_source_vehicles": 4
+   },
+   "R105": {
+    "optimum": 530.5,
+    "root_bound": 530.5,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 530.5,
+    "second_source_vehicles": 6
+   },
+   "R106": {
+    "optimum": 465.4,
+    "root_bound": 457.3,
+    "root_nodes": 5,
+    "first_solved_by": "KDMSS",
+    "second_source": 465.4,
+    "second_source_vehicles": 3
+   },
+   "R107": {
+    "optimum": 424.3,
+    "root_bound": 424.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 424.3,
+    "second_source_vehicles": 4
+   },
+   "R108": {
+    "optimum": 397.3,
+    "root_bound": 396.9,
+    "root_nodes": 3,
+    "first_solved_by": "KDMSS",
+    "second_source": 397.3,
+    "second_source_vehicles": 4
+   },
+   "R109": {
+    "optimum": 441.3,
+    "root_bound": 441.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 441.3,
+    "second_source_vehicles": 5
+   },
+   "R110": {
+    "optimum": 444.1,
+    "root_bound": 438.4,
+    "root_nodes": 17,
+    "first_solved_by": "KDMSS",
+    "second_source": 444.1,
+    "second_source_vehicles": 4
+   },
+   "R111": {
+    "optimum": 428.8,
+    "root_bound": 427.3,
+    "root_nodes": 3,
+    "first_solved_by": "KDMSS",
+    "second_source": 428.8,
+    "second_source_vehicles": 5
+   },
+   "R112": {
+    "optimum": 393.0,
+    "root_bound": 387.1,
+    "root_nodes": 13,
+    "first_solved_by": "KDMSS",
+    "second_source": 393.0,
+    "second_source_vehicles": 4
+   },
+   "C101": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "C102": {
+    "optimum": 190.3,
+    "root_bound": 190.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 190.3,
+    "second_source_vehicles": 3
+   },
+   "C103": {
+    "optimum": 190.3,
+    "root_bound": 190.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 190.3,
+    "second_source_vehicles": 3
+   },
+   "C104": {
+    "optimum": 186.9,
+    "root_bound": 186.9,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 186.9,
+    "second_source_vehicles": 3
+   },
+   "C105": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "C106": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "C107": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "C108": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "C109": {
+    "optimum": 191.3,
+    "root_bound": 191.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 191.3,
+    "second_source_vehicles": 3
+   },
+   "RC101": {
+    "optimum": 461.1,
+    "root_bound": 406.7,
+    "root_nodes": 5,
+    "first_solved_by": "KDMSS",
+    "second_source": 461.1,
+    "second_source_vehicles": 4
+   },
+   "RC102": {
+    "optimum": 351.8,
+    "root_bound": 351.8,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 351.8,
+    "second_source_vehicles": 3
+   },
+   "RC103": {
+    "optimum": 332.8,
+    "root_bound": 332.8,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 332.8,
+    "second_source_vehicles": 3
+   },
+   "RC104": {
+    "optimum": 306.6,
+    "root_bound": 306.6,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 306.6,
+    "second_source_vehicles": 3
+   },
+   "RC105": {
+    "optimum": 411.3,
+    "root_bound": 411.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 411.3,
+    "second_source_vehicles": 4
+   },
+   "RC106": {
+    "optimum": 345.5,
+    "root_bound": 345.5,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 345.5,
+    "second_source_vehicles": 3
+   },
+   "RC107": {
+    "optimum": 298.3,
+    "root_bound": 298.3,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 298.3,
+    "second_source_vehicles": 3
+   },
+   "RC108": {
+    "optimum": 294.5,
+    "root_bound": 294.5,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 294.5,
+    "second_source_vehicles": 3
+   },
+   "R201": {
+    "optimum": 463.3,
+    "root_bound": 460.1,
+    "root_nodes": 3,
+    "first_solved_by": "CR+KLM",
+    "second_source": 463.3,
+    "second_source_vehicles": 4
+   },
+   "R202": {
+    "optimum": 410.5,
+    "root_bound": 410.5,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 410.5,
+    "second_source_vehicles": 4
+   },
+   "R203": {
+    "optimum": 391.4,
+    "root_bound": 391.4,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 391.4,
+    "second_source_vehicles": 3
+   },
+   "R204": {
+    "optimum": 355.0,
+    "root_bound": 350.5,
+    "root_nodes": 19,
+    "first_solved_by": "IV+C",
+    "second_source": 355.0,
+    "second_source_vehicles": 2
+   },
+   "R205": {
+    "optimum": 393.0,
+    "root_bound": 390.6,
+    "root_nodes": 3,
+    "first_solved_by": "CR+KLM",
+    "second_source": 393.0,
+    "second_source_vehicles": 3
+   },
+   "R206": {
+    "optimum": 374.4,
+    "root_bound": 373.6,
+    "root_nodes": 3,
+    "first_solved_by": "CR+KLM",
+    "second_source": 374.4,
+    "second_source_vehicles": 3
+   },
+   "R207": {
+    "optimum": 361.6,
+    "root_bound": 360.1,
+    "root_nodes": 5,
+    "first_solved_by": "KLM",
+    "second_source": 361.6,
+    "second_source_vehicles": 3
+   },
+   "R208": {
+    "optimum": 328.2,
+    "root_bound": 328.2,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 328.2,
+    "second_source_vehicles": 1
+   },
+   "R209": {
+    "optimum": 370.7,
+    "root_bound": 364.1,
+    "root_nodes": 9,
+    "first_solved_by": "KLM",
+    "second_source": 370.7,
+    "second_source_vehicles": 2
+   },
+   "R210": {
+    "optimum": 404.6,
+    "root_bound": 404.2,
+    "root_nodes": 3,
+    "first_solved_by": "CR+KLM",
+    "second_source": 404.6,
+    "second_source_vehicles": 3
+   },
+   "R211": {
+    "optimum": 350.9,
+    "root_bound": 341.4,
+    "root_nodes": 29,
+    "first_solved_by": "KLM",
+    "second_source": 350.9,
+    "second_source_vehicles": 2
+   },
+   "C201": {
+    "optimum": 214.7,
+    "root_bound": 214.7,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.7,
+    "second_source_vehicles": 2
+   },
+   "C202": {
+    "optimum": 214.7,
+    "root_bound": 214.7,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.7,
+    "second_source_vehicles": 2
+   },
+   "C203": {
+    "optimum": 214.7,
+    "root_bound": 214.7,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.7,
+    "second_source_vehicles": 2
+   },
+   "C204": {
+    "optimum": 213.1,
+    "root_bound": 213.1,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 213.1,
+    "second_source_vehicles": 2
+   },
+   "C205": {
+    "optimum": 214.7,
+    "root_bound": 214.7,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.7,
+    "second_source_vehicles": 2
+   },
+   "C206": {
+    "optimum": 214.7,
+    "root_bound": 214.7,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.7,
+    "second_source_vehicles": 2
+   },
+   "C207": {
+    "optimum": 214.5,
+    "root_bound": 214.5,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.5,
+    "second_source_vehicles": 2
+   },
+   "C208": {
+    "optimum": 214.5,
+    "root_bound": 214.5,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 214.5,
+    "second_source_vehicles": 2
+   },
+   "RC201": {
+    "optimum": 360.2,
+    "root_bound": 360.2,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 360.2,
+    "second_source_vehicles": 3
+   },
+   "RC202": {
+    "optimum": 338.0,
+    "root_bound": 338.0,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 338.0,
+    "second_source_vehicles": 3
+   },
+   "RC203": {
+    "optimum": 326.9,
+    "root_bound": 326.9,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 326.9,
+    "second_source_vehicles": 3
+   },
+   "RC204": {
+    "optimum": 299.7,
+    "root_bound": 299.7,
+    "root_nodes": 1,
+    "first_solved_by": "C",
+    "second_source": 299.7,
+    "second_source_vehicles": 3
+   },
+   "RC205": {
+    "optimum": 338.0,
+    "root_bound": 338.0,
+    "root_nodes": 1,
+    "first_solved_by": "L+KLM",
+    "second_source": 338.0,
+    "second_source_vehicles": 3
+   },
+   "RC206": {
+    "optimum": 324.0,
+    "root_bound": 324.0,
+    "root_nodes": 1,
+    "first_solved_by": "KLM",
+    "second_source": 324.0,
+    "second_source_vehicles": 3
+   },
+   "RC207": {
+    "optimum": 298.3,
+    "root_bound": 298.3,
+    "root_nodes": 1,
+    "first_solved_by": "KLM",
+    "second_source": 298.3,
+    "second_source_vehicles": 3
+   },
+   "RC208": {
+    "optimum": 269.1,
+    "root_bound": 269.1,
+    "root_nodes": 1,
+    "first_solved_by": "C",
+    "second_source": 267.1,
+    "second_source_vehicles": 2
+   }
+  },
+  "50": {
+   "R101": {
+    "optimum": 1044.0,
+    "root_bound": 1043.4,
+    "root_nodes": 3,
+    "first_solved_by": "KDMSS",
+    "second_source": 1044.0,
+    "second_source_vehicles": 12
+   },
+   "R102": {
+    "optimum": 909.0,
+    "root_bound": 909.0,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 909.0,
+    "second_source_vehicles": 11
+   },
+   "R103": {
+    "optimum": 772.9,
+    "root_bound": 769.3,
+    "root_nodes": 13,
+    "first_solved_by": "KDMSS",
+    "second_source": 772.9,
+    "second_source_vehicles": 9
+   },
+   "R104": {
+    "optimum": 625.4,
+    "root_bound": 619.1,
+    "root_nodes": 21,
+    "first_solved_by": "KDMSS",
+    "second_source": 625.4,
+    "second_source_vehicles": 6
+   },
+   "R105": {
+    "optimum": 899.3,
+    "root_bound": 892.2,
+    "root_nodes": 29,
+    "first_solved_by": "KDMSS",
+    "second_source": 899.3,
+    "second_source_vehicles": 9
+   },
+   "R106": {
+    "optimum": 793.0,
+    "root_bound": 791.4,
+    "root_nodes": 5,
+    "first_solved_by": "KDMSS",
+    "second_source": 793.0,
+    "second_source_vehicles": 5
+   },
+   "R107": {
+    "optimum": 711.1,
+    "root_bound": 707.3,
+    "root_nodes": 11,
+    "first_solved_by": "KDMSS",
+    "second_source": 711.1,
+    "second_source_vehicles": 7
+   },
+   "R108": {
+    "optimum": 617.7,
+    "root_bound": 594.7,
+    "root_nodes": 789,
+    "first_solved_by": "CR+KLM",
+    "second_source": 617.7,
+    "second_source_vehicles": 6
+   },
+   "R109": {
+    "optimum": 786.8,
+    "root_bound": 775.4,
+    "root_nodes": 77,
+    "first_solved_by": "KDMSS",
+    "second_source": 786.8,
+    "second_source_vehicles": 8
+   },
+   "R110": {
+    "optimum": 697.0,
+    "root_bound": 695.1,
+    "root_nodes": 9,
+    "first_solved_by": "KDMSS",
+    "second_source": 697.0,
+    "second_source_vehicles": 7
+   },
+   "R111": {
+    "optimum": 707.2,
+    "root_bound": 696.3,
+    "root_nodes": 41,
+    "first_solved_by": "CR+KLM",
+    "second_source": 707.2,
+    "second_source_vehicles": 7
+   },
+   "R112": {
+    "optimum": 630.2,
+    "root_bound": 614.9,
+    "root_nodes": 165,
+    "first_solved_by": "CR+KLM",
+    "second_source": 630.2,
+    "second_source_vehicles": 6
+   },
+   "C101": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "C102": {
+    "optimum": 361.4,
+    "root_bound": 361.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 361.4,
+    "second_source_vehicles": 5
+   },
+   "C103": {
+    "optimum": 361.4,
+    "root_bound": 361.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 361.4,
+    "second_source_vehicles": 5
+   },
+   "C104": {
+    "optimum": 358.0,
+    "root_bound": 358.0,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 358.0,
+    "second_source_vehicles": 5
+   },
+   "C105": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "C106": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "C107": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "C108": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "C109": {
+    "optimum": 362.4,
+    "root_bound": 362.4,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 362.4,
+    "second_source_vehicles": 5
+   },
+   "RC101": {
+    "optimum": 944.0,
+    "root_bound": 850.1,
+    "root_nodes": 39,
+    "first_solved_by": "KDMSS",
+    "second_source": 944.0,
+    "second_source_vehicles": 8
+   },
+   "RC102": {
+    "optimum": 822.5,
+    "root_bound": 721.9,
+    "root_nodes": 127,
+    "first_solved_by": "KDMSS",
+    "second_source": 822.5,
+    "second_source_vehicles": 7
+   },
+   "RC103": {
+    "optimum": 710.9,
+    "root_bound": 645.3,
+    "root_nodes": 9,
+    "first_solved_by": "KDMSS",
+    "second_source": 710.9,
+    "second_source_vehicles": 6
+   },
+   "RC104": {
+    "optimum": 545.8,
+    "root_bound": 545.8,
+    "root_nodes": 1,
+    "first_solved_by": "KDMSS",
+    "second_source": 545.8,
+    "second_source_vehicles": 5
+   },
+   "RC105": {
+    "optimum": 855.3,
+    "root_bound": 761.6,
+    "root_nodes": 21,
+    "first_solved_by": "KDMSS",
+    "second_source": 855.3,
+    "second_source_vehicles": 8
+   },
+   "RC106": {
+    "optimum": 723.2,
+    "root_bound": 664.5,
+    "root_nodes": 11,
+    "first_solved_by": "KDMSS",
+    "second_source": 723.2,
+    "second_source_vehicles": 6
+   },
+   "RC107": {
+    "optimum": 642.7,
+    "root_bound": 603.6,
+    "root_nodes": 7,
+    "first_solved_by": "KDMSS",
+    "second_source": 642.7,
+    "second_source_vehicles": 6
+   },
+   "RC108": {
+    "optimum": 598.1,
+    "root_bound": 541.2,
+    "root_nodes": 5,
+    "first_solved_by": "KDMSS",
+    "second_source": 598.1,
+    "second_source_vehicles": 6
+   },
+   "R201": {
+    "optimum": 791.9,
+    "root_bound": 791.9,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 791.9,
+    "second_source_vehicles": 6
+   },
+   "R202": {
+    "optimum": 698.5,
+    "root_bound": 698.5,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 698.5,
+    "second_source_vehicles": 5
+   },
+   "R203": {
+    "optimum": 605.3,
+    "root_bound": 598.6,
+    "root_nodes": 25,
+    "first_solved_by": "IV+C",
+    "second_source": 605.3,
+    "second_source_vehicles": 5
+   },
+   "R204": {
+    "optimum": 506.4,
+    "root_bound": null,
+    "root_nodes": null,
+    "first_solved_by": "IV",
+    "second_source": 506.4,
+    "second_source_vehicles": 2
+   },
+   "R205": {
+    "optimum": 690.1,
+    "root_bound": 682.9,
+    "root_nodes": 35,
+    "first_solved_by": "IV+C",
+    "second_source": 690.1,
+    "second_source_vehicles": 4
+   },
+   "R206": {
+    "optimum": 632.4,
+    "root_bound": 626.4,
+    "root_nodes": 47,
+    "first_solved_by": "IV+C",
+    "second_source": 632.4,
+    "second_source_vehicles": 4
+   },
+   "R207": {
+    "optimum": 575.5,
+    "root_bound": 564.1,
+    "root_nodes": 141,
+    "first_solved_by": "JPSP",
+    "second_source": 593.95,
+    "second_source_vehicles": 2
+   },
+   "R208": {
+    "optimum": null,
+    "root_bound": null,
+    "root_nodes": null,
+    "first_solved_by": null,
+    "second_source": 508.41,
+    "second_source_vehicles": 2
+   },
+   "R209": {
+    "optimum": 600.6,
+    "root_bound": 599.9,
+    "root_nodes": 3,
+    "first_solved_by": "IV+C",
+    "second_source": 600.6,
+    "second_source_vehicles": 4
+   },
+   "R210": {
+    "optimum": 645.6,
+    "root_bound": 636.1,
+    "root_nodes": 49,
+    "first_solved_by": "IV+C",
+    "second_source": 645.6,
+    "second_source_vehicles": 4
+   },
+   "R211": {
+    "optimum": 535.5,
+    "root_bound": 528.7,
+    "root_nodes": 31,
+    "first_solved_by": "IV+DLP",
+    "second_source": 535.5,
+    "second_source_vehicles": 3
+   },
+   "C201": {
+    "optimum": 360.2,
+    "root_bound": 360.2,
+    "root_nodes": 1,
+    "first_solved_by": "CR+L",
+    "second_source": 360.2,
+    "second_source_vehicles": 3
+   },
+   "C202": {
+    "optimum": 360.2,
+    "root_bound": 360.2,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 360.2,
+    "second_source_vehicles": 3
+   },
+   "C203": {
+    "optimum": 359.8,
+    "root_bound": 359.8,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 359.8,
+    "second_source_vehicles": 3
+   },
+   "C204": {
+    "optimum": 350.1,
+    "root_bound": null,
+    "root_nodes": null,
+    "first_solved_by": "KLM",
+    "second_source": 350.1,
+    "second_source_vehicles": 2
+   },
+   "C205": {
+    "optimum": 359.8,
+    "root_bound": 359.8,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 359.8,
+    "second_source_vehicles": 3
+   },
+   "C206": {
+    "optimum": 359.8,
+    "root_bound": 359.8,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 359.8,
+    "second_source_vehicles": 3
+   },
+   "C207": {
+    "optimum": 359.6,
+    "root_bound": 359.6,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 359.6,
+    "second_source_vehicles": 3
+   },
+   "C208": {
+    "optimum": 350.5,
+    "root_bound": 350.5,
+    "root_nodes": 1,
+    "first_solved_by": "CR+KLM",
+    "second_source": 350.5,
+    "second_source_vehicles": 2
+   },
+   "RC201": {
+    "optimum": 684.8,
+    "root_bound": 684.8,
+    "root_nodes": 1,
+    "first_solved_by": "L+KLM",
+    "second_source": 684.8,
+    "second_source_vehicles": 5
+   },
+   "RC202": {
+    "optimum": 613.6,
+    "root_bound": 613.6,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 613.6,
+    "second_source_vehicles": 5
+   },
+   "RC203": {
+    "optimum": 555.3,
+    "root_bound": 555.3,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 555.3,
+    "second_source_vehicles": 4
+   },
+   "RC204": {
+    "optimum": 442.2,
+    "root_bound": null,
+    "root_nodes": null,
+    "first_solved_by": "DLP",
+    "second_source": 444.2,
+    "second_source_vehicles": 3
+   },
+   "RC205": {
+    "optimum": 630.2,
+    "root_bound": 630.2,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 630.2,
+    "second_source_vehicles": 5
+   },
+   "RC206": {
+    "optimum": 610.0,
+    "root_bound": 610.0,
+    "root_nodes": 1,
+    "first_solved_by": "IV+C",
+    "second_source": 610.0,
+    "second_source_vehicles": 5
+   },
+   "RC207": {
+    "optimum": 558.6,
+    "root_bound": 558.6,
+    "root_nodes": 1,
+    "first_solved_by": "C",
+    "second_source": 558.6,
+    "second_source_vehicles": 4
+   },
+   "RC208": {
+    "optimum": 476.7,
+    "root_bound": null,
+    "root_nodes": null,
+    "first_solved_by": "JPSP"
+   }
+  }
+ }
+}

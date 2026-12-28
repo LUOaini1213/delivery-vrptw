@@ -1,0 +1,191 @@
+{
+ "distance": [
+  [
+   0.0,
+   10.0,
+   12.0,
+   10.0
+  ],
+  [
+   10.0,
+   0.0,
+   6.0,
+   8.0
+  ],
+  [
+   12.0,
+   6.0,
+   0.0,
+   6.0
+  ],
+  [
+   10.0,
+   8.0,
+   6.0,
+   0.0
+  ]
+ ],
+ "one_vehicle_or_more": [
+  {
+   "routes": [
+    "A",
+    "B",
+    "C"
+   ],
+   "objective": 64.0,
+   "prices": [
+    20.0,
+    24.0,
+    20.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "A": 1.0,
+    "B": 1.0,
+    "C": 1.0
+   },
+   "new_route": "BA",
+   "new_route_cost": 28.0,
+   "reduced_cost": -16.0
+  },
+  {
+   "routes": [
+    "A",
+    "B",
+    "C",
+    "BA"
+   ],
+   "objective": 48.0,
+   "prices": [
+    4.0,
+    24.0,
+    20.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "C": 1.0,
+    "BA": 1.0
+   },
+   "new_route": "BC",
+   "new_route_cost": 28.0,
+   "reduced_cost": -16.0
+  },
+  {
+   "routes": [
+    "A",
+    "B",
+    "C",
+    "BA",
+    "BC"
+   ],
+   "objective": 48.0,
+   "prices": [
+    20.0,
+    8.0,
+    20.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "A": 1.0,
+    "BC": 1.0
+   },
+   "new_route": "AC",
+   "new_route_cost": 28.0,
+   "reduced_cost": -12.0
+  },
+  {
+   "routes": [
+    "A",
+    "B",
+    "C",
+    "BA",
+    "BC",
+    "AC"
+   ],
+   "objective": 42.0,
+   "prices": [
+    14.0,
+    14.0,
+    14.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "BA": 0.5,
+    "BC": 0.5,
+    "AC": 0.5
+   },
+   "new_route": null,
+   "new_route_cost": null,
+   "reduced_cost": null
+  }
+ ],
+ "two_vehicles_or_more": [
+  {
+   "routes": [
+    "A",
+    "B",
+    "C"
+   ],
+   "objective": 64.0,
+   "prices": [
+    20.0,
+    24.0,
+    20.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "A": 1.0,
+    "B": 1.0,
+    "C": 1.0
+   },
+   "new_route": "BA",
+   "new_route_cost": 28.0,
+   "reduced_cost": -16.0
+  },
+  {
+   "routes": [
+    "A",
+    "B",
+    "C",
+    "BA"
+   ],
+   "objective": 48.0,
+   "prices": [
+    4.0,
+    24.0,
+    20.0
+   ],
+   "vehicle_price": 0.0,
+   "used": {
+    "C": 1.0,
+    "BA": 1.0
+   },
+   "new_route": "BC",
+   "new_route_cost": 28.0,
+   "reduced_cost": -16.0
+  },
+  {
+   "routes": [
+    "A",
+    "B",
+    "C",
+    "BA",
+    "BC"
+   ],
+   "objective": 48.0,
+   "prices": [
+    4.0,
+    8.0,
+    4.0
+   ],
+   "vehicle_price": 16.0,
+   "used": {
+    "A": 1.0,
+    "BC": 1.0
+   },
+   "new_route": null,
+   "new_route_cost": null,
+   "reduced_cost": null
+  }
+ ]
+}

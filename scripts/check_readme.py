@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 
 import numpy as np
+import readme_colgen
 from common import RESULTS, ROOT
 
 README = ROOT / "README.md"
@@ -375,6 +377,9 @@ def block_en_findings(_):
                    f"{S['robust30']['on_time'] * 100:.1f}% (ALNS with 15% / 30% buffers). Hourly rolling re-planning vs the "
                    f"30% buffer: {ot[0] * 100:+.1f} pp on-time (95% CI {ot[1] * 100:+.1f} to {ot[2] * 100:+.1f}), i.e. "
                    + ("no clear gain." if ot[1] < 0 < ot[2] else "see tables."))
+    cg = load("colgen.json")
+    if cg:
+        out.append(readme_colgen.block_en(cg))
     return "\n".join(out)
 
 
@@ -383,7 +388,7 @@ def block_en_findings(_):
 def block_mutation(d):
     from mutation_check import MUTANTS
     return (f"当前变异框架（`scripts/mutation_check.py`）有 {len(MUTANTS)} 个故意植入的缺陷；CI 的 `mutations` 作业每次 push "
-            "都在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。"
+            "都分成 3 份、在新副本里逐个运行，只有实际测试失败才算检出，任何一个漏网或出错都让作业失败，报告保存为 Actions 产物。"
             f"历史记录（`24d7d0f` 的旧框架）：{d['killed']}/{d['total']} 被检出，"
             "见 [docs/history/MUTATION-24d7d0f.md](docs/history/MUTATION-24d7d0f.md)，不代表当前代码。")
 
@@ -395,8 +400,8 @@ def block_replay(d):
     sol = ", ".join(f"{n}" for n, _ in rc.SOLOMON_RUNS)
     seeds = sorted({s for _, s in rc.SOLOMON_RUNS})
     roll = len(rc.SIM_ROLLING_SCENARIOS)
-    return (f"**Evidence.** The tables are generated from `results/*.json`, produced at commit `24d7d0f`; the code has "
-            "been fixed since (see the revision notes near the end). `python scripts/replay_check.py --check`, run in CI "
+    return (f"**Evidence.** The tables of sections 1a, 1b, 2 and 3 are generated from `results/*.json` files produced at commit "
+            "`24d7d0f` (section 1c names its own commits); the code has been fixed since (see the revision notes near the end). `python scripts/replay_check.py --check`, run in CI "
             "on every push under both the latest and the locked dependency versions, reruns a fixed subset of the stored "
             "runs with the current code and requires every stored route to be identical and every compared value to match at "
             "stored precision: "
@@ -411,8 +416,9 @@ def block_replay(d):
 
 
 def count_tests():
+    # COPT is optional: count what every machine has, so that the number does not depend on it
     p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
-                       cwd=ROOT, capture_output=True, text=True)
+                       cwd=ROOT, capture_output=True, text=True, env={**os.environ, "VRPTW_NO_COPT": "1"})
     m = re.search(r"(\d+) tests? collected", p.stdout)
     if not m:
         raise SystemExit("could not count tests:\n" + p.stdout[-2000:])
@@ -420,7 +426,7 @@ def count_tests():
 
 
 def block_tests(_):
-    return f"`python -m pytest -q` 共 {count_tests()} 个测试。"
+    return f"`python -m pytest -q` 共 {count_tests()} 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍）。"
 
 
 def block_machine(_):
@@ -453,6 +459,7 @@ BLOCKS = {
     "tests": (None, block_tests),
     "en_findings": (None, block_en_findings),
     "machine": (None, block_machine),
+    **readme_colgen.BLOCKS,
 }
 
 

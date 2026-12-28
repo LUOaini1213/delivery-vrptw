@@ -1,0 +1,256 @@
+{
+ "what": "deliberate defects in the column-generation and arc-model code; caught = a test of the suite failed",
+ "finished_at_utc": "2026-12-27T23:47:33.539360+00:00",
+ "git_commit": "70f9220f9815376ccbba0bd9db7c59c3ef9448ec",
+ "suite": "only tests/test_optima.py tests/test_solvers.py tests/test_pricing.py tests/test_branch_price.py tests/test_mip_integrity.py tests/test_mip_brute.py",
+ "tests_in_unchanged_copy": 240,
+ "total": 35,
+ "killed": 35,
+ "mutants": [
+  {
+   "id": "M23",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: time propagation ignores service time",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_agrees_with_the_arc_model_on_double_precision_distances[R101]"
+  },
+  {
+   "id": "M24",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: payload (MTZ) constraint drops q_i",
+   "status": "killed",
+   "caught_by": "tests.test_mip_brute::test_mip_equals_brute_force_energy[0]"
+  },
+  {
+   "id": "M25",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: wrong sign of payload energy",
+   "status": "killed",
+   "caught_by": "tests.test_mip_integrity::test_degenerate_tiny_models_match_independent_enumeration[1-False-True-False]"
+  },
+  {
+   "id": "M26",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: forgets the take-off/landing energy",
+   "status": "killed",
+   "caught_by": "tests.test_mip_integrity::test_degenerate_tiny_models_match_independent_enumeration[1-False-True-False]"
+  },
+  {
+   "id": "M34",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: customers do not consume connectivity flow",
+   "status": "killed",
+   "caught_by": "tests.test_mip_integrity::test_zero_demand_colocated_customers_require_a_real_depot_route"
+  },
+  {
+   "id": "M35",
+   "file": "vrptw/mip.py",
+   "defect": "MIP: reported objective is not independently audited",
+   "status": "killed",
+   "caught_by": "tests.test_mip_integrity::test_solver_objective_must_match_independent_route_cost[-1]"
+  },
+  {
+   "id": "M41",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: dominance ignores that the other label has more room left",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[4-9]"
+  },
+  {
+   "id": "M42",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: dominance ignores which customers are still allowed",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[3-6]"
+  },
+  {
+   "id": "M43",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: arrives a tenth of a time unit after the window has closed",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_quick_search_never_claims_more_than_the_exact_one[3]"
+  },
+  {
+   "id": "M44",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: starts serving before the window opens",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[0-9]"
+  },
+  {
+   "id": "M45",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: completion bound overlooks the tightest completions",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[2-6]"
+  },
+  {
+   "id": "M46",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: completion bound adds a customer's price back twice and discards good routes",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[0-6]"
+  },
+  {
+   "id": "M47",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: forgets visited customers that could still be reached again",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_smallest_reduced_cost_equals_enumeration[0-100]"
+  },
+  {
+   "id": "M48",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: ignores the drive home when checking the depot's closing time",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_return_to_the_depot_must_be_in_time_and_the_load_must_fit"
+  },
+  {
+   "id": "M49",
+   "file": "vrptw/pricing.py",
+   "defect": "pricing: backward sweep forbids the opposite roads",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_forbidden_roads_are_never_used_and_nothing_else_is_lost[0]"
+  },
+  {
+   "id": "M50",
+   "file": "vrptw/branch_price.py",
+   "defect": "bound: takes the wrong end of the vehicle range",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_a_partial_bound_survives_running_out_of_time"
+  },
+  {
+   "id": "M51",
+   "file": "vrptw/branch_price.py",
+   "defect": "bound: pretends that no attractive route is left",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_bound_formula_holds_for_every_plan_and_any_prices"
+  },
+  {
+   "id": "M52",
+   "file": "vrptw/branch_price.py",
+   "defect": "bound: rounds up one step too far",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_bounds_are_rounded_up_only_to_possible_plan_lengths"
+  },
+  {
+   "id": "M69",
+   "file": "vrptw/branch_price.py",
+   "defect": "bound: the tolerance of the pricing step can lift it by a whole step",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_bounds_are_rounded_up_only_to_possible_plan_lengths"
+  },
+  {
+   "id": "M53",
+   "file": "vrptw/branch_price.py",
+   "defect": "search: gives up on parts that can still hold a better plan",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_optimum_equals_exhaustive_search[0-highs]"
+  },
+  {
+   "id": "M54",
+   "file": "vrptw/branch_price.py",
+   "defect": "split: plans with one particular number of vehicles are lost",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_the_two_parts_of_a_split_cover_every_plan_exactly_once"
+  },
+  {
+   "id": "M55",
+   "file": "vrptw/branch_price.py",
+   "defect": "split: the part that must use a road also forbids it",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_the_two_parts_of_a_split_cover_every_plan_exactly_once"
+  },
+  {
+   "id": "M56",
+   "file": "vrptw/branch_price.py",
+   "defect": "master: a route that repeats a customer counts it once",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_a_repeated_customer_counts_twice_in_its_row"
+  },
+  {
+   "id": "M57",
+   "file": "vrptw/branch_price.py",
+   "defect": "search: running out of time is reported as a proof",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_no_time_means_no_claim"
+  },
+  {
+   "id": "M58",
+   "file": "vrptw/branch_price.py",
+   "defect": "search: removes roads that a better plan may need",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_25_customers_reach_the_published_optimum_and_root_bound[RC101-highs]"
+  },
+  {
+   "id": "M59",
+   "file": "vrptw/branch_price.py",
+   "defect": "column generation: a customer visited again after one stop is not noticed",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_root_bound_does_not_depend_on_the_first_memory_size[R203-3]"
+  },
+  {
+   "id": "M60",
+   "file": "vrptw/solvers.py",
+   "defect": "HiGHS master: trial bounds on the number of vehicles are left in place",
+   "status": "killed",
+   "caught_by": "tests.test_solvers::test_trial_solves_answer_the_restricted_question_and_leave_the_master_unchanged[highs]"
+  },
+  {
+   "id": "M61",
+   "file": "vrptw/optima.py",
+   "defect": "distances are rounded instead of truncated",
+   "status": "killed",
+   "caught_by": "tests.test_optima::test_truncation_cuts_and_never_rounds"
+  },
+  {
+   "id": "M62",
+   "file": "vrptw/mip.py",
+   "defect": "arc model: the reported relaxation is higher than it is",
+   "status": "killed",
+   "caught_by": "tests.test_solvers::test_arc_model_has_the_same_optimum_in_every_solver[C101-highs]"
+  },
+  {
+   "id": "M63",
+   "file": "vrptw/branch_price.py",
+   "defect": "areas: counts customers served instead of entries",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_area_rules_give_a_valid_and_sharper_bound[0]"
+  },
+  {
+   "id": "M64",
+   "file": "vrptw/branch_price.py",
+   "defect": "areas: their rules add too much to the bound",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_fleet_limit_is_respected_and_can_make_the_problem_infeasible[0]"
+  },
+  {
+   "id": "M65",
+   "file": "vrptw/pricing.py",
+   "defect": "areas: the backward sweep credits the opposite road",
+   "status": "killed",
+   "caught_by": "tests.test_pricing::test_road_credits_are_part_of_the_reduced_cost[4]"
+  },
+  {
+   "id": "M66",
+   "file": "vrptw/branch_price.py",
+   "defect": "split: plans with one particular number of visits are lost",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_the_two_parts_of_a_split_cover_every_plan_exactly_once"
+  },
+  {
+   "id": "M67",
+   "file": "vrptw/solvers.py",
+   "defect": "HiGHS master: a trial rule is never removed",
+   "status": "killed",
+   "caught_by": "tests.test_solvers::test_trial_solves_answer_the_restricted_question_and_leave_the_master_unchanged[highs]"
+  },
+  {
+   "id": "M68",
+   "file": "vrptw/branch_price.py",
+   "defect": "areas: demands one visit more than the load requires",
+   "status": "killed",
+   "caught_by": "tests.test_branch_price::test_the_two_parts_of_a_split_cover_every_plan_exactly_once"
+  }
+ ]
+}
