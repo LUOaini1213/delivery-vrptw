@@ -1,8 +1,29 @@
 {
  "what": "deliberate defects in the Rust code; caught = at least one test failed",
- "finished_at_utc": "2026-12-29T12:50:03+00:00",
- "git_commit": "62b12be5f203b286821154b10dd1dfcaacd5e948",
- "git_dirty": true,
+ "finished_at_utc": "2026-12-29T18:58:26+00:00",
+ "git_commit": "d469deb4963b906103fea1e35fa5d6a712158fa8",
+ "git_dirty": false,
+ "history": {
+  "first_run": {
+   "planted": 20,
+   "caught": 18,
+   "gap_closed": [
+    "R13"
+   ],
+   "replaced_because_it_changed_nothing": [
+    "R19"
+   ]
+  },
+  "after_an_independent_review": {
+   "added": [
+    "R21",
+    "R22"
+   ],
+   "not_noticed_by_the_tests_before": [
+    "R21"
+   ]
+  }
+ },
  "controls": [
   {
    "id": "BASE",
@@ -15,10 +36,10 @@
    "passed": true
   }
  ],
- "total": 20,
- "caught": 20,
- "by_unit_tests": 16,
- "by_comparison": 19,
+ "total": 22,
+ "caught": 22,
+ "by_unit_tests": 18,
+ "by_comparison": 20,
  "mutants": [
   {
    "id": "R01",
@@ -29,7 +50,7 @@
     "tests::step_functions_and_reach_lists_include_their_edges"
    ],
    "comparison_tests_failed": [],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R02",
@@ -50,12 +71,14 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R03",
@@ -77,10 +100,11 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R04",
@@ -103,7 +127,7 @@
     "test_random_questions_get_identical_answers[9]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R05",
@@ -126,10 +150,12 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R06",
@@ -152,11 +178,13 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[RC201-25]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R07",
@@ -183,6 +211,8 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[R101-25]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
@@ -191,7 +221,7 @@
     "test_the_whole_search_takes_the_same_path[R105-50]",
     "test_running_out_of_time_is_reported_and_leaves_the_engine_usable"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R08",
@@ -213,6 +243,8 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[R101-25]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
@@ -220,7 +252,7 @@
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R09",
@@ -244,9 +276,11 @@
     "test_random_questions_get_identical_answers[6]",
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
-    "test_random_questions_get_identical_answers[9]"
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R10",
@@ -265,11 +299,13 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R11",
@@ -291,6 +327,8 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[R101-25]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
@@ -298,7 +336,7 @@
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R12",
@@ -317,6 +355,8 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[R101-25]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
@@ -324,7 +364,7 @@
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R13",
@@ -344,9 +384,10 @@
     "test_random_questions_get_identical_answers[6]",
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
-    "test_random_questions_get_identical_answers[9]"
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R14",
@@ -367,12 +408,14 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R15",
@@ -380,6 +423,7 @@
    "defect": "dominance: loads are not compared at all",
    "caught": true,
    "unit_tests_failed": [
+    "tests::a_question_with_too_large_tables_is_refused_and_asks_for_no_memory",
     "tests::smallest_reduced_cost_equals_writing_down_all_routes"
    ],
    "comparison_tests_failed": [
@@ -393,10 +437,12 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R16",
@@ -417,12 +463,14 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R17",
@@ -441,13 +489,14 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
     "test_the_whole_search_takes_the_same_path[R110-25]",
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R18",
@@ -470,6 +519,8 @@
     "test_random_questions_get_identical_answers[7]",
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
     "test_the_whole_search_takes_the_same_path[R101-25]",
     "test_the_whole_search_takes_the_same_path[RC105-25]",
     "test_the_whole_search_takes_the_same_path[C201-25]",
@@ -477,7 +528,7 @@
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R19",
@@ -499,7 +550,7 @@
     "test_random_questions_get_identical_answers[8]",
     "test_random_questions_get_identical_answers[9]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
   },
   {
    "id": "R20",
@@ -515,7 +566,32 @@
     "test_the_whole_search_takes_the_same_path[RC201-25]",
     "test_the_whole_search_takes_the_same_path[R105-50]"
    ],
-   "comparison_tests": 20
+   "comparison_tests": 22
+  },
+  {
+   "id": "R21",
+   "file": "rust/src/network.rs",
+   "defect": "sets of customers: 65 is mistaken for 1, 66 for 2, and so on",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::every_customer_has_a_bit_of_its_own"
+   ],
+   "comparison_tests_failed": [
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R22",
+   "file": "rust/src/network.rs",
+   "defect": "loads so large that their sum leaves the range of the numbers are let in",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_network_that_does_not_fit_together_is_refused"
+   ],
+   "comparison_tests_failed": [],
+   "comparison_tests": 22
   }
  ]
 }

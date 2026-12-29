@@ -181,6 +181,10 @@ MUTANTS = [
      "HiGHS master: a trial rule is never removed"),
     ("M68", "vrptw/branch_price.py", "max(1, math.ceil(need - 1e-9))", "max(1, math.ceil(need - 1e-9) + 1)",
      "areas: demands one visit more than the load requires"),
+    ("M70", "vrptw/pricing.py", "due = [min(v, float(inst.due[0])) for v in inst.due.tolist()]", "due = inst.due.tolist()",
+     "pricing: windows that run past the depot's closing time are not cut"),
+    ("M71", "vrptw/pricing.py", "    if max(widths) > MAX_OTHERS:\n", "    if False:\n",
+     "pricing: any number of remembered customers is accepted"),
 ]
 EQUIVALENT = ("M00", "vrptw/checker.py", "EPS = 1e-6\n", "EPS = 1e-6  # equivalent mutant\n",
               "equivalent mutant (comment only) - must SURVIVE")

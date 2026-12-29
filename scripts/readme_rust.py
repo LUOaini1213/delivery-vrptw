@@ -95,7 +95,7 @@ def shares(d):
 
 def lines_of_rust():
     """Lines of the crate without its tests."""
-    text = [p.read_text(encoding="utf-8").split("#[cfg(test)]")[0] for p in (ROOT / "rust" / "src").glob("*.rs") if p.stem != "tests"]
+    text = [p.read_text(encoding="utf-8").split("#[cfg(test)]\nmod ")[0] for p in (ROOT / "rust" / "src").glob("*.rs") if p.stem != "tests"]
     return sum(len(t.splitlines()) for t in text)
 
 
