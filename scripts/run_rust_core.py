@@ -406,7 +406,8 @@ def second_look(name):
 def assemble():
     doc = {"experiment": "rust_core", "design": "docs/DESIGN-rust-core.md", "machine": machine_info(),
            "rust": subprocess.run(["rustc", "--version"], capture_output=True, text=True).stdout.strip(),
-           "source": source_fingerprint(), "cpu_limit_seconds": LIMIT, "largest_other_load": MAX_OTHER, "orders_per_request": ORDERS}
+           "source": source_fingerprint(), "cpu_limit_seconds": LIMIT, "largest_other_load": MAX_OTHER, "orders_per_request": ORDERS,
+           "max_customers": rust_module().MAX_CUSTOMERS}
     for stage in JOBS:
         rows, want = done(stage), pieces(stage)
         missing = [p for p in want if tuple(map(str, p)) not in rows]

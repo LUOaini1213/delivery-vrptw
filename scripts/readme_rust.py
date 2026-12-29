@@ -43,11 +43,16 @@ def same(d):
     return {**total, "stored": len(stored), "stored_same": sum(not r["differs_in"] for r in stored)}
 
 
+def ratio_of_medians(timing):
+    """How many times faster: median Python time over median Rust time, as docs/DESIGN-rust-core.md says."""
+    return float(np.median([p["python"] for p in timing["pairs"]]) / np.median([p["rust"] for p in timing["pairs"]]))
+
+
 def speed_rows(d):
     rows = []
     for r in d["speed"]["runs"]:
-        ratio = [p["python"] / p["rust"] for p in r["pairs"]]
-        rows.append({**r, "ratio": quartiles(ratio), "python": float(np.median([p["python"] for p in r["pairs"]])),
+        low, _, high = quartiles([p["python"] / p["rust"] for p in r["pairs"]])
+        rows.append({**r, "ratio": (low, ratio_of_medians(r), high), "python": float(np.median([p["python"] for p in r["pairs"]])),
                      "rust": float(np.median([p["rust"] for p in r["pairs"]]))})
     return rows
 
@@ -122,7 +127,7 @@ def block_tables(d):
     speed = [[r["n"], r["instance"], {"middle": "中间 / middle", "last": "最后 / last"}[r["prices"]], ms(r["python"]), ms(r["rust"]),
               f"**{times(r['ratio'][1])}** ({times(r['ratio'][0])}–{times(r['ratio'][2])})"] for r in speed_rows(d)]
     a = table(["客户 / customers", "算例 / instance", "第几轮的价格 / prices from round", "Python (ms)", "Rust (ms)",
-               "快多少倍，中位数（四分位）/ times faster, median (quartiles)"], speed)
+               "快多少倍：中位数之比（每对之比的四分位）/ times faster: ratio of medians (quartiles of the pairs)"], speed)
     runs = whole(d)
     rows = []
     for fam in FAMS[0::2] + FAMS[1::2] + ["all"]:
@@ -155,7 +160,7 @@ def facts(d):
     rows = speed_rows(d)
     by_n = {n: [r["ratio"][1] for r in rows if r["n"] == n] for n in sorted({r["n"] for r in rows})}
     tiny = d["tiny"]["runs"][0]
-    ratio = lambda t: float(np.median([p["python"] / p["rust"] for p in t["pairs"]]))
+    ratio = ratio_of_medians
     parts = {r["instance"]: {k: ratio(r[k]) for k in ("first", "second", "third")} for r in d["parts"]["runs"]}
     fine = d["parts"]["runs"][0]
     sv = service(d)
@@ -185,14 +190,19 @@ def percent(x):
 def block_zh(d):
     f = facts(d)
     s, eq, m = f["s"], f["eq"], f["m"]
+    h = m["history"]
     return (
-        f"**做了什么。** 先量时间花在哪：用纯 Python 求解 1c 的算例时，“找新路线”这一步（标号搜索）占 {span(f['py'].values(), percent)}。"
+        f"**做了什么。** 先量时间花在哪：在量过的 {len(f['py'])} 个算例里，纯 Python 版的“找新路线”这一步（标号搜索）占 {span(f['py'].values(), percent)}。"
+        f"这 {len(f['py'])} 个（{'，'.join(f'{a}/{n}' for a, n in f['py'])}，斜线后是客户数）是试跑时用的、要跑几秒到几十秒的算例，"
+        "窄和宽的时间窗都有，不是随机抽的；一眨眼就解完的小算例，占比要低一些。"
         f"只把这一步用 Rust 重写了一遍（`rust/`，不算测试 {lines_of_rust()} 行，没有 `unsafe`），Python 版原样保留。"
-        "`BranchPrice(..., engine=\"auto\")`：编译过就用 Rust，没编译就用 Python，也可以指定。\n\n"
+        f"`BranchPrice(..., engine=\"auto\")`：编译过就用 Rust，没编译就用 Python，也可以指定。Rust 版最多处理 {d['max_customers']} 个客户，再多时 `auto` 自动用 Python 版。\n\n"
         f"**答案一样吗。** 一样，而且是逐位相同，这一步先于测速。{eq['cases']} 个随机小例子，两版返回的路线、顺序和每个数都相同；"
         f"返回的路线里，{eq['routes_checked']} 条不重复客户的全部通过独立检查程序；{eq['enumerated']} 个小例子另外列出全部可行路线核对过。"
         f"1c 里 Python 版证明了最优的 {eq['stored']} 个算例，Rust 版重解，{eq['stored_same']} 个的最优值、下限、节点数、路线数都相同。"
-        f"在 Rust 代码里故意改坏 {m['total']} 处，测试抓住 {m['caught']} 处（单靠 Rust 自己的单元测试能抓住 {m['by_unit_tests']} 处）。\n\n"
+        f"在 Rust 代码里故意改坏 {m['total']} 处，测试抓住 {m['caught']} 处（单靠 Rust 自己的单元测试能抓住 {m['by_unit_tests']} 处）。"
+        f"第一次没有这么好：植入 {h['first_run']['planted']} 处只抓住 {h['first_run']['caught']} 处，一处是测试有漏洞，补上了；另一处改了等于没改，换掉了。"
+        f"后来独立复核又加了 {len(h['after_an_independent_review']['added'])} 处，其中“把 65 号以后的客户和前 64 个弄混”原来的测试也发现不了，同样补了测试。\n\n"
         f"**快多少。** 一次调用：" + "，".join(f"{n} 个客户快 {span(v, times)} 倍" for n, v in f["by_n"].items())
         + f"。整个求解：50 个客户的 {s['all']['n']} 个算例，每个限 {f['limit']:.0f} 秒处理器时间，Python 版证明 {len(s['all']['python'])} 个，"
         f"Rust 版证明 {len(s['all']['rust'])} 个；多出来的是 {'、'.join(s['gained']) or '（没有）'}。"
@@ -212,6 +222,7 @@ def block_notes(d):
            f"- 很小的调用（3–5 个客户）从约 {f['tiny_us']['python']:.0f} 微秒降到约 {f['tiny_us']['rust']:.0f} 微秒，倍数不小（{times(f['tiny'])} 倍），"
            f"省下的只是零点几毫秒。求解前的准备（50 个客户）{'反而慢' if f['prepare'] < 1 else '快'} {max(f['prepare'], 1 / f['prepare']):.1f} 倍，"
            "因为要多转换一份数据；每个算例只做一次。",
+           "- Python 版没有为这次比较专门调快，所以倍数里有一小部分是“没调过的 Python”，不全是语言的差别。",
            f"- ALNS 没有改写：时间摊在很多小的 numpy 调用里，最大的单个函数只占 {percent(f['heur'])}。",
            f"- 小服务：同样 {sv['rust']['n']} 个请求，两版的回答完全相同。运行费用举例：**假设**一个处理器小时 {PRICE:.2f} 美元（假设，不是报价），"
            f"每千个请求 Python 版约 {f['cost']['python']:.4f} 美元，Rust 版约 {f['cost']['rust']:.4f} 美元。费用本来就很小，差别主要在响应时间："
@@ -243,11 +254,13 @@ def block_en(d):
     f = facts(d)
     s, eq, m, sv = f["s"], f["eq"], f["m"], f["sv"]
     return (
-        f"**In English.** Profiling showed that the label search (finding new routes, section 1c) takes {span(f['py'].values(), percent)} of the time in "
-        f"pure Python. That one step was written again in Rust (`rust/`, {lines_of_rust()} lines without tests, no `unsafe`); the Python version stays, and "
-        "`engine=\"auto\"` falls back to it when the module is not built. Equality came before speed: "
+        f"**In English.** In the {len(f['py'])} searches that were profiled ({', '.join(f'{a} with {n} customers' for a, n in f['py'])}: the ones used "
+        f"in the first trials, each running for seconds to tens of seconds, not a random sample) the label search takes {span(f['py'].values(), percent)} of the time in "
+        f"pure Python; in searches that are over at once it takes less. That one step was written again in Rust (`rust/`, {lines_of_rust()} lines without tests, no `unsafe`); the Python version stays, and "
+        f"`engine=\"auto\"` falls back to it when the module is not built or there are more than {d['max_customers']} customers. Equality came before speed: "
         f"{eq['cases']} random pricing questions and {eq['stored_same']} of {eq['stored']} stored searches give identical answers, down to the number of "
-        f"nodes and columns, and {m['caught']} of {m['total']} errors planted in the Rust code are caught by the tests. "
+        f"nodes and columns, and {m['caught']} of {m['total']} errors planted in the Rust code are caught by the tests (of the first {m['history']['first_run']['planted']} only {m['history']['first_run']['caught']} were: one test gap was closed, "
+        "one change turned out to change nothing and was replaced). "
         "One exact call is " + ", ".join(f"{span(v, times)} times faster with {n} customers" for n, v in f["by_n"].items())
         + f". Over a whole search the gain is smaller: of the {s['all']['n']} instances with 50 customers, {len(s['all']['rust'])} are proven optimal within "
         f"{f['limit']:.0f} processor seconds, against {len(s['all']['python'])} in Python, but on the {len(s['narrow']['both'])} narrow-window instances that both prove the median "
@@ -272,7 +285,8 @@ def block_machine(d):
     swapped = "".join(f"{r['n']} 客户的 {r['asked_for']} 用 Python 一次超过一分钟，按事先写好的规则换成 {r['instance']}。" for r in f["swapped"][:1])
     return (f"`rust_core.json`：{m['cpu']}，{m['logical_cpus']} 逻辑核，{m['os']}，Python {m['python']}，numpy {m['numpy']}，{d['rust']}，"
             f"提交 {'、'.join(f'`{c}`' for c in commits)}。单次调用和小服务单线程，趁机器较空时量：别的程序同时占用的处理器，中位数 {percent(f['usual_load'])}，最多 {percent(f['worst_load'])}；"
-            f"超过 {percent(d['largest_other_load'])} 的作废重量（单次调用采用 {f['taken']} 对，作废 {f['thrown']} 对）。整个求解同时跑 {'/'.join(map(str, d['whole']['workers']))} 个进程，"
+            f"超过 {percent(d['largest_other_load'])} 的作废重量（单次调用采用 {f['taken']} 对，作废 {f['thrown']} 对；小服务采用 {len(d['service']['runs'])} 段，每段 {len(d['service']['runs'][0]['seconds'])} 个请求，"
+            f"作废 {d['service']['thrown_away']} 段）。整个求解同时跑 {'/'.join(map(str, d['whole']['workers']))} 个进程，"
             f"两版轮流排队，每个算例每版跑一次，只看处理器时间。{swapped}")
 
 

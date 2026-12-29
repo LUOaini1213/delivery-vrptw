@@ -70,7 +70,7 @@ MUTANTS = [
 ]
 # What the first runs showed; stored with the results so that the README can say it.
 HISTORY = {"first_run": {"planted": 20, "caught": 18, "gap_closed": ["R13"], "replaced_because_it_changed_nothing": ["R19"]},
-           "after_an_independent_review": {"added": ["R21", "R22"], "missed_before_a_test_was_added": ["R21", "R22"]}}
+           "after_an_independent_review": {"added": ["R21", "R22"], "not_noticed_by_the_tests_before": ["R21"]}}
 CONTROLS = [("BASE", None, "", "", "unchanged copy: must pass"),
             ("SAME", SWEEP, "/// Labels this close in reduced cost count as equal.", "/// Labels this near in reduced cost count as equal.",
              "a changed comment: must pass")]
