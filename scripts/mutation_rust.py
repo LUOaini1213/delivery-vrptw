@@ -9,7 +9,9 @@ only if a test really failed; code that does not compile is an error of this scr
 code and a changed comment must pass both suites. The sources here are never edited: everything happens in a copy.
 
 Left out on purpose: two shortcuts that only save time (comparing a label with the table before it is stored, and
-leaving equal steps out of the step functions). Without them the answers stay the same, so no test can object.
+leaving equal steps out of the step functions): without them the answers stay the same, so no test can object. And
+keeping labels that are exactly as good as a finished one: their number then doubles at every stop, and the tests run
+out of memory instead of failing.
 """
 from __future__ import annotations
 
@@ -42,8 +44,8 @@ MUTANTS = [
      "dominance: also beats labels that remember different customers"),
     ("R07", SWEEP, "        self.tables.iter_mut().for_each(Table::wipe);\n", "",
      "workspace: the tables of the previous sweep are not wiped"),
-    ("R08", SWEEP, "if table.get(label.row, column) <= label.cost + DOM_TOL {", "if table.get(label.row, column) < label.cost {",
-     "dominance: a label that is equally good is kept as well"),
+    ("R08", SWEEP, "pub const DOM_TOL: f64 = 1e-10;", "pub const DOM_TOL: f64 = 0.5;",
+     "dominance: a label also beats one that is slightly cheaper"),
     ("R09", SWEEP, "if load > self.max_level {", "if load >= self.max_level && self.max_level > 0 {",
      "capacity: the last free place in the vehicle is never used"),
     ("R10", SWEEP, "if arrival > stop.latest {", "if arrival > stop.latest + 0.1 {", "time windows: a tenth too late is accepted"),
@@ -70,9 +72,14 @@ CONTROLS = [("BASE", None, "", "", "unchanged copy: must pass"),
 COPY = ROOT / "artifacts" / "rust-mutants"
 
 
-def cargo(work, *args, timeout=300):
-    return subprocess.run(["cargo", *args, "--locked", "--manifest-path", str(work / "rust" / "Cargo.toml")],
-                          capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
+def compile_unit_tests(work, mid):
+    """Path of the test program. It is run directly, so that a time limit really stops it."""
+    p = subprocess.run(["cargo", "test", "--no-run", "--locked", "--message-format=json", "--manifest-path",
+                        str(work / "rust" / "Cargo.toml")], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise SystemExit(f"{mid} does not compile, so it proves nothing:\n{p.stdout[-3000:]}")
+    messages = [json.loads(line) for line in p.stdout.splitlines() if line.startswith("{")]
+    return next(m["executable"] for m in messages if m.get("executable") and m["profile"]["test"])
 
 
 def judge(work, mutant, evidence):
@@ -85,13 +92,11 @@ def judge(work, mutant, evidence):
             raise SystemExit(f"{mid}: the text to change occurs {raw.count(old)} times in {file}")
         path.write_text(raw.replace(old, new), encoding="utf-8", newline="\n")
     try:
-        compiled = cargo(work, "test", "--no-run")
-        if compiled.returncode:
-            raise SystemExit(f"{mid} does not compile, so it proves nothing:\n{compiled.stderr[-1500:]}")
-        unit = cargo(work, "test")
+        unit = subprocess.run([compile_unit_tests(work, mid)], capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=60)
         failed = sorted(set(re.findall(r"^test (\S+) \.\.\. FAILED", unit.stdout, re.M)))
         if bool(failed) != bool(unit.returncode):
-            raise SystemExit(f"{mid}: cargo test ended with {unit.returncode} but names no failed test:\n{unit.stdout[-1500:]}")
+            raise SystemExit(f"{mid}: the unit tests ended with {unit.returncode} but names no failed test:\n{unit.stdout[-1500:]}")
         build(work / "rust", work / "vrptw" / TARGET.name)
         pairs = run_tests(work, 600, evidence / mid, tests=["tests/test_rust_core.py"])
     finally:
