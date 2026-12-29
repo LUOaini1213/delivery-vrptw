@@ -25,7 +25,8 @@ BUILT = {"win32": "vrptw_labels.dll", "darwin": "libvrptw_labels.dylib"}.get(sys
 
 
 def build(crate=CRATE, target=TARGET, profile="release"):
-    env = {**os.environ, "VRPTW_LABELS_SOURCE": source_fingerprint(crate), "PYO3_PYTHON": sys.executable}
+    env = {**os.environ, "VRPTW_LABELS_SOURCE": source_fingerprint(crate), "PYO3_PYTHON": sys.executable,
+           "PYO3_BUILD_EXTENSION_MODULE": "1"}         # Python loads the module, so it must not link libpython
     subprocess.run(["cargo", "build", "--profile", profile, "--locked", "--lib", "--features", "python",
                     "--manifest-path", str(crate / "Cargo.toml")], check=True, env=env)
     folder = env.get("CARGO_TARGET_DIR") or crate / "target"
