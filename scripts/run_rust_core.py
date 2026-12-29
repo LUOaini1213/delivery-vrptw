@@ -353,6 +353,24 @@ def run_stage(stage, workers, stop_at, machine):
         list(pool.map(one, todo))
 
 
+def second_look(name):
+    """For a proven value that a published table contradicts: is the proof right?
+
+    The final prices of the root are searched once more without discarding "hopeless" labels, so the completion
+    bounds, the cleverest part of the search, play no role. Only for instances whose root solution is a plan.
+    """
+    search = BranchPrice(load_truncated(name, 50), cost_step=COST_STEP, engine="rust")
+    bound, values = search.column_generation(branch_price.Node(frozenset(), 1, search.fleet), stop_at_incumbent=False)
+    assert all(abs(v - 1) < 1e-6 for v in values.values()), "the root solution is fractional"
+    ev = evaluate(search.inst, values)
+    pi, sigma = search.prices[:50], search.prices[50]
+    found = {e: len(make_pricer(search.data, search.ng, e)._sweep(search.data.forward, pi, -sigma, frozenset(), search.ng,
+                                                                   True, None, None)[0]) for e in ENGINES}
+    return {"instance": name, "n": 50, "root_bound": round(bound, 6), "plan": round(ev.distance, 6), "feasible": ev.feasible,
+            "routes": [list(r) for r in values], "sum_of_customer_prices": round(sum(pi), 6), "vehicle_price": round(sigma, 6),
+            "attractive_routes_without_completion_bounds": found}
+
+
 def assemble():
     doc = {"experiment": "rust_core", "design": "docs/DESIGN-rust-core.md", "machine": machine_info(),
            "rust": subprocess.run(["rustc", "--version"], capture_output=True, text=True).stdout.strip(),
@@ -376,10 +394,14 @@ def main():
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--limit-minutes", type=float, default=float("inf"))
     ap.add_argument("--assemble", action="store_true")
+    ap.add_argument("--second-look", nargs="+", metavar="INSTANCE", help="check proofs that a published table contradicts")
     ap.add_argument("--job", nargs="+", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if a.job:
         print(json.dumps(JOBS[a.job[0]](*a.job[1:])))
+        return
+    if a.second_look:
+        write_json(RESULTS / "rust_doubt.json", {"machine": machine_info(), "checks": [second_look(n) for n in a.second_look]})
         return
     module = rust_module()
     if module is None or module.SOURCE != source_fingerprint():
