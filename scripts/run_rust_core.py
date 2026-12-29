@@ -6,7 +6,7 @@ written to artifacts/rust/ at once, so an interrupted run continues where it sto
     python scripts/build_rust.py
     python scripts/run_rust_core.py --stage random stored --workers 3     # 1: are the answers the same?
     python scripts/run_rust_core.py --stage whole --workers 3             # 2b: 50 customers, 300 CPU seconds each
-    python scripts/run_rust_core.py --stage profile speed service         # one process; needs a quiet machine
+    python scripts/run_rust_core.py --stage profile speed parts tiny service   # one process; needs a quiet machine
     python scripts/run_rust_core.py --assemble                            # results/rust_core.json
 
 --limit-minutes N stops starting new pieces after N minutes.
@@ -177,28 +177,37 @@ def seconds_per_call(call, repeats):
     return (time.perf_counter() - t0) / repeats
 
 
-def timed_pairs(calls, pairs, too_long=60.0):
-    """Both engines in turn, the order changing every time; samples last at least SAMPLE seconds."""
-    repeats = {}
-    for e, call in calls.items():
-        once = seconds_per_call(call, 1)
-        if once > too_long:
-            return None
-        once = min(once, seconds_per_call(call, 1))
-        repeats[e] = max(1, int(np.ceil(SAMPLE / once)))
-    rows, thrown_away = [], 0
+def timed_pairs(what, calls, pairs, too_long=60.0):
+    """Both engines in turn, the order changing every time; samples last at least SAMPLE seconds.
+
+    Every pair, accepted or thrown away, goes to artifacts/rust/pairs-<what>.jsonl at once; after an interruption
+    the count continues from there.
+    """
+    path = WORK / f"pairs-{what}.jsonl"
+    old = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
+    rows, thrown_away = [r for r in old if r["accepted"]], sum(not r["accepted"] for r in old)
+    repeats, tries = {}, 0
+    if len(rows) < pairs:
+        for e, call in calls.items():
+            once = seconds_per_call(call, 1)
+            if once > too_long:
+                return None
+            repeats[e] = max(1, int(np.ceil(SAMPLE / min(once, seconds_per_call(call, 1)))))
     while len(rows) < pairs:
         order = ENGINES if len(rows) % 2 == 0 else ENGINES[::-1]
         with OtherLoad() as load:
-            row = {e: seconds_per_call(calls[e], repeats[e]) for e in order}
-        if load.share > MAX_OTHER:
-            thrown_away += 1
-            if thrown_away > 5 * pairs:
-                raise SystemExit("the machine is not quiet enough; try again later")
-            time.sleep(5)
+            row = {e: round(seconds_per_call(calls[e], repeats[e]), 9) for e in order}
+        row.update(other_load=round(load.share, 3), calls=repeats, accepted=load.share <= MAX_OTHER)
+        with open(path, "a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps(row) + "\n")
+        if row["accepted"]:
+            rows.append(row)
             continue
-        rows.append({**{e: round(t, 9) for e, t in row.items()}, "other_load": round(load.share, 3)})
-    return {"pairs": rows, "thrown_away": thrown_away, "calls_per_sample": repeats}
+        thrown_away, tries = thrown_away + 1, tries + 1
+        if tries > 3 * pairs:
+            raise SystemExit("the machine is not quiet enough; try again later")
+        time.sleep(5)
+    return {"pairs": [{k: r[k] for k in ("python", "rust", "other_load", "calls")} for r in rows[:pairs]], "thrown_away": thrown_away}
 
 
 def job_speed(name, n, when):
@@ -209,7 +218,7 @@ def job_speed(name, n, when):
         pricers = {e: pricer_at_root(used, n, e) for e in ENGINES}
         pi, sigma = tuple(q[when]["pi"]), q[when]["sigma"]
         results = {e: p.exact(pi, sigma) for e, p in pricers.items() if e == "rust"}
-        timing = timed_pairs({e: (lambda p=p: p.exact(pi, sigma)) for e, p in pricers.items()}, PAIRS)
+        timing = timed_pairs(f"{used}-{n}-{when}", {e: (lambda p=p: p.exact(pi, sigma)) for e, p in pricers.items()}, PAIRS)
         if timing is not None:
             break
         used = SPARE[name, n]
@@ -217,6 +226,23 @@ def job_speed(name, n, when):
     assert repr(results["python"]) == repr(results["rust"]), (used, n, when)
     return {"asked_for": name, "instance": used, "n": n, "prices": when, "root_finished": q["finished"],
             "rounds": q["rounds"], "routes_returned": len(results["rust"][0]), **timing}
+
+
+def job_parts(name, n):
+    """The three sweeps of one exact call, timed one by one: which of them gains how much?"""
+    q = root_prices(name, int(n))
+    pi, sigma, none = tuple(q["middle"]["pi"]), q["middle"]["sigma"], frozenset()
+    sweeps = {"first": {}, "second": {}, "third": {}}
+    for e in ENGINES:
+        p = pricer_at_root(name, int(n), e)
+        d = p.data
+        ahead = p._sweep(d.forward, pi, -sigma, none, p.crude, False, None, None)[3]
+        back = p._sweep(d.backward, pi, 0.0, none, p.medium, False, ahead, None)[3]
+        sweeps["first"][e] = lambda p=p, d=d: p._sweep(d.forward, pi, -sigma, none, p.crude, False, None, None)
+        sweeps["second"][e] = lambda p=p, d=d, a=ahead: p._sweep(d.backward, pi, 0.0, none, p.medium, False, a, None)
+        sweeps["third"][e] = lambda p=p, d=d, b=back: p._sweep(d.forward, pi, -sigma, none, p.ng, True, b, None)
+    return {"instance": name, "n": int(n), "load_levels": d.max_level + 1, "remembered_sets": 2 ** (p.ng.size(1) - 1),
+            **{k: timed_pairs(f"parts-{name}-{n}-{k}", calls, PAIRS) for k, calls in sweeps.items()}}
 
 
 def job_tiny():
@@ -232,7 +258,8 @@ def job_tiny():
         data50 = RouteData(load_truncated("R104", 50))
         sets = data50.neighbour_sets(10)
         setups[e] = lambda e=e: make_pricer(data50, NgSets(sets, 10), e)
-    out = {"cases": len(cases), "exact": timed_pairs(calls, PAIRS), "prepare_50_customers": timed_pairs(setups, PAIRS)}
+    out = {"cases": len(cases), "exact": timed_pairs("tiny", calls, PAIRS),
+           "prepare_50_customers": timed_pairs("prepare", setups, PAIRS)}
     for c in cases:
         assert repr(answers(c, "python")) == repr(answers(c, "rust"))
     return out
@@ -291,7 +318,7 @@ def job_service(chunk, engine):
 # ------------------------------------------------------------------ bookkeeping
 
 JOBS = {"random": job_random, "stored": job_stored, "profile": job_profile, "whole": record, "speed": job_speed,
-        "tiny": job_tiny, "service": job_service}
+        "parts": job_parts, "tiny": job_tiny, "service": job_service}
 
 
 def pieces(stage):
@@ -305,6 +332,8 @@ def pieces(stage):
         return [(name, 50, e) for k, name in enumerate(SOLOMON_NAMES) for e in (ENGINES if k % 2 else ENGINES[::-1])]
     if stage == "speed":
         return [(name, n, when) for n in SPEED_SIZES for name in SPEED_NAMES for when in ("middle", "last")]
+    if stage == "parts":
+        return [("R104", 50), ("RC204", 50)]
     if stage == "tiny":
         return [()]
     return [(k, e) for k in range(REQUESTS // REQUEST_CHUNK) for e in ENGINES]
@@ -406,7 +435,7 @@ def main():
     module = rust_module()
     if module is None or module.SOURCE != source_fingerprint():
         raise SystemExit("build the Rust module from the current sources first: python scripts/build_rust.py")
-    if a.workers > 1 and set(a.stage) & {"profile", "speed", "tiny", "service"}:
+    if a.workers > 1 and set(a.stage) & {"profile", "speed", "parts", "tiny", "service"}:
         ap.error("these stages measure time on the clock and need --workers 1")
     machine = machine_info()
     for stage in a.stage:

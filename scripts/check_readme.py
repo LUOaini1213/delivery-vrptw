@@ -16,6 +16,7 @@ import sys
 
 import numpy as np
 import readme_colgen
+import readme_rust
 from common import RESULTS, ROOT
 
 README = ROOT / "README.md"
@@ -380,6 +381,9 @@ def block_en_findings(_):
     cg = load("colgen.json")
     if cg:
         out.append(readme_colgen.block_en(cg))
+    rust = load("rust_core.json")
+    if rust:
+        out.append(readme_rust.finding_en(rust))
     return "\n".join(out)
 
 
@@ -460,6 +464,7 @@ BLOCKS = {
     "en_findings": (None, block_en_findings),
     "machine": (None, block_machine),
     **readme_colgen.BLOCKS,
+    **readme_rust.BLOCKS,
 }
 
 

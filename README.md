@@ -7,7 +7,7 @@ VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solom
 最近加入的部分：用列生成（一条路线当作一个变量，边算边添路线）求解同一个问题。25 个客户的 56 个公开算例，计算时间上限相同（每个 300 秒），原来的整数规划证明最优 40 个，列生成证明 56 个，其中 56 个与文献公布的最优值相同。那个整数规划是本项目自己写的基本写法，没有另加割平面，所以比的是两种写法，不是求解器的好坏。最大的局限：程序是纯 Python，50 个客户只做了时间窗窄的 29 个，证明了 28 个；时间窗宽的 50 客户算例没有做。详见[下文](#1c-列生成把一条路线当作一个变量)。
 <!-- END:cg_lead -->
 
-**Built.** An independent feasibility checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 heuristic, an ALNS, a 2-index MIP checked against brute force, column generation with branch and price, and a seeded discrete-event simulator with paired bootstrap CIs.
+**Built.** An independent feasibility checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 heuristic, an ALNS, a 2-index MIP checked against brute force, column generation with branch and price (its slowest step optionally in Rust), and a seeded discrete-event simulator with paired bootstrap CIs.
 
 **Found.**
 
@@ -126,6 +126,7 @@ production dispatcher and not a state-of-the-art solver.
 | `vrptw/routes.py` | 路线缓存最早/最晚服务开始时间、载重、累计能耗距离，插入可行性按位置 O(1) 判断并用 numpy 向量化；最长时长用“最晚出发 vs 最早出发 + 总等待”公式。 |
 | `vrptw/alns.py` | ALNS：破坏算子 random / worst / Shaw / route removal；修复算子 greedy / greedy+noise / regret-2 / regret-3 / 按随机或需求/距离/截止时间顺序逐个插入（Christiaens & Vanden Berghe 2020 的 recreate 思路）；轮盘赌自适应权重（得分 33/9/13，反应系数 0.1）；模拟退火接受。分层目标用两阶段：先反复删一条路线并在少一辆车的上限下搜索，失败后固定车辆数优化距离。修复只会插入通过可行性检查的位置，插不进的顾客留在未分配池中。 |
 | `vrptw/mip.py` | 2-index MIP（每客户消耗一单位连通流；时间/载重 MTZ 型大 M 约束；载重相关能耗利用“弧上载重 = r_j”线性化；多场站用顾客-场站标签；最长时长用每条路线的出发时间变量），`scipy.optimize.milp`（HiGHS）求解，独立校验现解后给出目标、界与 gap。 |
+| `rust/`、`vrptw/engine.py` | 列生成里最花时间的标号搜索，另用 Rust 写了一份（可选），答案与 Python 版逐位相同；`engine.py` 负责选用哪一份，见 1d。 |
 | `vrptw/brute.py` | ≤ 6 个顾客时枚举所有划分 × 排列 × 场站，用 checker 评估，用来验证 MIP。 |
 | `vrptw/drone.py` | 能耗参数、实例生成器、航次串联。 |
 | `vrptw/sim.py` | 离散事件执行、风场、指标、配对 bootstrap；滚动重规划策略。 |
@@ -489,7 +490,7 @@ COPT 是可选的（`pip install -r requirements-copt.txt`），没装时其余�
 #### 局限
 
 - 只处理一个仓库、载重和时间窗，不处理电量、最长时长和多仓库；客户需求必须是整数。
-- 纯 Python。时间窗宽、客户多的时候，标号数量涨得太快；50 客户的 C2、R2、RC2 三族没有做，100 客户也没有做。
+- 这一节的结果都是纯 Python 版跑的。时间窗宽、客户多的时候，标号数量涨得太快，所以 50 客户的 C2、R2、RC2 三族没有放在这里，见 [1d](#1d-最花时间的一步改用-rust--the-slowest-step-rewritten-in-rust)；100 客户没有做。
 - 没有加割平面。文献里的程序加了“子集行”割平面后，很多算例在第一层就能证明最优，这是下一步最值得做的。
 - 时间上限按处理器时间算。换一台更快或更慢的机器，没证明完的个数会变；已经证明的最优值不会变。
 
@@ -503,6 +504,39 @@ COPT 是可选的（`pip install -r requirements-copt.txt`），没装时其余�
 <!-- BEGIN:cg_mutation -->
 测试管不管用，也检查过：在列生成和弧模型的代码里故意改坏 35 处（一次一处，本地跑，`results/colgen_mutation.json`），测试抓住 35 处。
 <!-- END:cg_mutation -->
+
+### 1d 最花时间的一步改用 Rust / The slowest step, rewritten in Rust
+
+<!-- BEGIN:rust_zh -->
+（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+<!-- END:rust_zh -->
+
+<!-- BEGIN:rust_tables -->
+（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+<!-- END:rust_tables -->
+
+<!-- BEGIN:rust_notes -->
+（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+<!-- END:rust_notes -->
+
+<!-- BEGIN:rust_en -->
+（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+<!-- END:rust_en -->
+
+编译（可选，需要 [Rust](https://rustup.rs)，不需要另装 Python 包）和重跑 / build (optional) and rerun:
+
+```bash
+python scripts/build_rust.py                                       # 编译，放到 vrptw/_labels；--remove 退回纯 Python
+python -m pytest -q tests/test_rust_core.py                        # 两版逐位对照 / both engines must agree bit for bit
+python scripts/run_rust_core.py --stage random stored whole --workers 3
+python scripts/run_rust_core.py --stage profile speed parts tiny service --assemble   # 要求机器安静 / needs a quiet machine
+```
+
+做之前定好的评判办法和“什么情况算失败”见 [docs/DESIGN-rust-core.md](docs/DESIGN-rust-core.md)。
+
+<!-- BEGIN:rust_machine -->
+（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+<!-- END:rust_machine -->
 
 ### 2 无人机变体 / Drone variant
 
