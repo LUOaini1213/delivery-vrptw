@@ -162,10 +162,13 @@ def facts(d):
     assert sv["python"]["replies"] == sv["rust"]["replies"]
     return {"s": s, "eq": eq, "m": m, "py": py, "rs": rs, "lp": lp, "by_n": by_n, "limit": d["cpu_limit_seconds"],
             "heur": max(r["largest_share"] for r in heur), "tiny": ratio(tiny["exact"]), "prepare": ratio(tiny["prepare_50_customers"]),
-            "tiny_us": 1e6 * float(np.median([p["python"] / tiny["cases"] for p in tiny["exact"]["pairs"]])),
+            "tiny_us": {e: 1e6 * float(np.median([p[e] / tiny["cases"] for p in tiny["exact"]["pairs"]])) for e in ("python", "rust")},
             "parts": parts, "fine": fine, "cells": fine["load_levels"] * fine["remembered_sets"], "sv": sv, "cost": {e: v["cpu_hours_per_1000"] * PRICE for e, v in sv.items()},
             "swapped": [r for r in rows if r["instance"] != r["asked_for"]],
             "worst_load": max([p["other_load"] for r in rows for p in r["pairs"]] + [r["other_load"] for r in d["service"]["runs"]]),
+            "usual_load": float(np.median([p["other_load"] for r in rows for p in r["pairs"]])),
+            "taken": sum(len(r["pairs"]) for r in rows) + sum(len(tiny[k]["pairs"]) for k in ("exact", "prepare_50_customers"))
+            + sum(len(r[k]["pairs"]) for r in d["parts"]["runs"] for k in ("first", "second", "third")),
             "thrown": sum(r["thrown_away"] for r in rows) + sum(tiny[k]["thrown_away"] for k in ("exact", "prepare_50_customers"))
             + sum(r[k]["thrown_away"] for r in d["parts"]["runs"] for k in ("first", "second", "third"))}
 
@@ -206,8 +209,9 @@ def block_notes(d):
            f"货量分 {f['fine']['load_levels']} 档）前两遍快 {span([f['parts'][f['fine']['instance']][k] for k in ('first', 'second')], times)} 倍，"
            f"第三遍只快 {times(f['parts'][f['fine']['instance']]['third'])} 倍：这一遍大部分时间在往一张大表里写数（每个客户 {f['cells']:,} 格），"
            "Python 版的这一步本来就交给 numpy，也是编译过的代码。货量不用细分的 RC204，第三遍快 " f"{times(f['parts']['RC204']['third'])} 倍。",
-           f"- 很小的调用（3–5 个客户，Python 版一次约 {f['tiny_us']:.0f} 微秒）只快 {f['tiny']:.1f} 倍，数据在两种语言之间来回转换占了一部分。"
-           f"求解前的准备（50 个客户）{'反而慢' if f['prepare'] < 1 else '快'} {max(f['prepare'], 1 / f['prepare']):.1f} 倍，每个算例只做一次。",
+           f"- 很小的调用（3–5 个客户）从约 {f['tiny_us']['python']:.0f} 微秒降到约 {f['tiny_us']['rust']:.0f} 微秒，倍数不小（{times(f['tiny'])} 倍），"
+           f"省下的只是零点几毫秒。求解前的准备（50 个客户）{'反而慢' if f['prepare'] < 1 else '快'} {max(f['prepare'], 1 / f['prepare']):.1f} 倍，"
+           "因为要多转换一份数据；每个算例只做一次。",
            f"- ALNS 没有改写：时间摊在很多小的 numpy 调用里，最大的单个函数只占 {percent(f['heur'])}。",
            f"- 小服务：同样 {sv['rust']['n']} 个请求，两版的回答完全相同。运行费用举例：**假设**一个处理器小时 {PRICE:.2f} 美元（假设，不是报价），"
            f"每千个请求 Python 版约 {f['cost']['python']:.4f} 美元，Rust 版约 {f['cost']['rust']:.4f} 美元。费用本来就很小，差别主要在响应时间："
@@ -222,7 +226,17 @@ def block_notes(d):
         line += (f"{n}：这里是 {mine:.1f}，" + ("主要来源没有给值" if q["optimum"] is None else f"主要来源写 {q['optimum']}")
                  + ("" if q.get("second_source") is None else f"，另一份来源写 {q['second_source']}") + "。")
     out.append(line)
+    out.append(goals(f))
     return "\n".join(out)
+
+
+def goals(f):
+    """The thresholds fixed beforehand in docs/DESIGN-rust-core.md, G3 to G5."""
+    s, slowest = f["s"], min(f["by_n"][50])
+    narrow, more = float(np.median(s["narrow"]["ratio"])), len(s["gained"])
+    met = lambda ok: "达到" if ok else "**没有达到**"
+    return (f"- 对照事先定的标准：50 个客户的一次调用至少快 5 倍，最少的一个 {times(slowest)} 倍，{met(slowest >= 5)}；时间窗窄的整个求解，中位数至少快 1.5 倍，"
+            f"实际 {narrow:.1f} 倍，{met(narrow >= 1.5)}；限时内至少多证明 1 个，实际多 {more} 个，{met(more >= 1)}。")
 
 
 def block_en(d):
@@ -257,9 +271,9 @@ def block_machine(d):
     commits = sorted({c[:7] for stage in ("random", "stored", "profile", "whole", "speed", "parts", "tiny", "service") for c in d[stage]["commits"]})
     swapped = "".join(f"{r['n']} 客户的 {r['asked_for']} 用 Python 一次超过一分钟，按事先写好的规则换成 {r['instance']}。" for r in f["swapped"][:1])
     return (f"`rust_core.json`：{m['cpu']}，{m['logical_cpus']} 逻辑核，{m['os']}，Python {m['python']}，numpy {m['numpy']}，{d['rust']}，"
-            f"提交 {'、'.join(f'`{c}`' for c in commits)}。单次调用和小服务在机器安静时量，单线程：别的程序同时占用的处理器最多 {percent(f['worst_load'])}，"
-            f"超过 {percent(d['largest_other_load'])} 的作废重量（单次调用作废 {f['thrown']} 次）。整个求解同时跑 {'/'.join(map(str, d['whole']['workers']))} 个进程，"
-            f"两版轮流排队，只看处理器时间。{swapped}")
+            f"提交 {'、'.join(f'`{c}`' for c in commits)}。单次调用和小服务单线程，趁机器较空时量：别的程序同时占用的处理器，中位数 {percent(f['usual_load'])}，最多 {percent(f['worst_load'])}；"
+            f"超过 {percent(d['largest_other_load'])} 的作废重量（单次调用采用 {f['taken']} 对，作废 {f['thrown']} 对）。整个求解同时跑 {'/'.join(map(str, d['whole']['workers']))} 个进程，"
+            f"两版轮流排队，每个算例每版跑一次，只看处理器时间。{swapped}")
 
 
 BLOCKS = {

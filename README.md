@@ -4,7 +4,7 @@ VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solom
 带时间窗与电量约束的末端配送路径规划：精确 MIP 与 ALNS 对照、Solomon 基准对标、无人机能耗变体、随机仿真下的策略评估。
 
 <!-- BEGIN:cg_lead -->
-最近加入的部分：用列生成（一条路线当作一个变量，边算边添路线）求解同一个问题。25 个客户的 56 个公开算例，计算时间上限相同（每个 300 秒），原来的整数规划证明最优 40 个，列生成证明 56 个，其中 56 个与文献公布的最优值相同。那个整数规划是本项目自己写的基本写法，没有另加割平面，所以比的是两种写法，不是求解器的好坏。最大的局限：程序是纯 Python，50 个客户只做了时间窗窄的 29 个，证明了 28 个；时间窗宽的 50 客户算例没有做。详见[下文](#1c-列生成把一条路线当作一个变量)。
+最近加入的部分：用列生成（一条路线当作一个变量，边算边添路线）求解同一个问题。25 个客户的 56 个公开算例，计算时间上限相同（每个 300 秒），原来的整数规划证明最优 40 个，列生成证明 56 个，其中 56 个与文献公布的最优值相同。那个整数规划是本项目自己写的基本写法，没有另加割平面，所以比的是两种写法，不是求解器的好坏。这一部分是纯 Python 跑的，50 个客户只做了时间窗窄的 29 个，证明了 28 个；详见[下文](#1c-列生成把一条路线当作一个变量)。之后把最花时间的一步改用 Rust 写，才做了时间窗宽的 50 客户算例，见 [1d](#1d-最花时间的一步改用-rust--the-slowest-step-rewritten-in-rust)。
 <!-- END:cg_lead -->
 
 **Built.** An independent feasibility checker (it reproduces all 56 published Solomon best-known solutions), Solomon's I1 heuristic, an ALNS, a 2-index MIP checked against brute force, column generation with branch and price (its slowest step optionally in Rust), and a seeded discrete-event simulator with paired bootstrap CIs.
@@ -17,6 +17,7 @@ VRPTW and delivery-drone routing in Python: exact MIP (HiGHS) vs ALNS, the Solom
 - Drone variant (60 orders, 2 depots): ALNS changes planned energy by -4.9% on average vs Solomon I1 (fleet size is not in its objective).
 - Simulation (1000 paired scenarios): on-time rate 90.4% (I1 plan), 91.1% (ALNS plan), 95.6% / 97.9% (ALNS with 15% / 30% buffers). Hourly rolling re-planning vs the 30% buffer: +0.4 pp on-time (95% CI -0.1 to +0.9), i.e. no clear gain.
 - Column generation with branch and price (first 25 customers, distances truncated to one decimal, 300 CPU seconds per instance): 56/56 optima proven against 40/56 for the arc-based MIP (a basic formulation written for this project, no cuts added), 56 of them equal to the published optimum; the root bound is 0.44% below the optimum on average against 19.7%. With 50 customers, narrow windows only: 28/29 proven.
+- The slowest step of the column generation, written again in Rust with identical answers (section 1d): 4.9–79x faster per call with 25 customers, 5.6–23x faster per call with 50 customers, 7.5–24x faster per call with 100 customers; over a whole search with 50 customers 52/56 optima proven instead of 48, but a median factor of only 3.1 on narrow time windows, where the linear programs take most of the time.
 <!-- END:en_findings -->
 
 **Limits.** A portfolio/learning project, not a production dispatcher and not a state-of-the-art solver; the drone instances and energy parameters are synthetic and not calibrated to any real aircraft; the MIP proves optima only on small instances.
@@ -42,7 +43,7 @@ versions. The full test suite needs `requirements.txt` (scipy >= 1.17): with sci
 presolve wrongly reports one feasible energy-objective test MIP infeasible.
 
 <!-- BEGIN:tests -->
-`python -m pytest -q` 共 558 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍）。
+`python -m pytest -q` 共 570 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍；编译了可选的 Rust 核心时，再多一组两种语言逐位对照的测试）。
 <!-- END:tests -->
 
 更多检查（不覆盖存储结果）：
@@ -508,19 +509,70 @@ COPT 是可选的（`pip install -r requirements-copt.txt`），没装时其余�
 ### 1d 最花时间的一步改用 Rust / The slowest step, rewritten in Rust
 
 <!-- BEGIN:rust_zh -->
-（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+**做了什么。** 先量时间花在哪：用纯 Python 求解 1c 的算例时，“找新路线”这一步（标号搜索）占 47%–96%。只把这一步用 Rust 重写了一遍（`rust/`，不算测试 803 行，没有 `unsafe`），Python 版原样保留。`BranchPrice(..., engine="auto")`：编译过就用 Rust，没编译就用 Python，也可以指定。
+
+**答案一样吗。** 一样，而且是逐位相同，这一步先于测速。6000 个随机小例子，两版返回的路线、顺序和每个数都相同；返回的路线里，91072 条不重复客户的全部通过独立检查程序；1425 个小例子另外列出全部可行路线核对过。1c 里 Python 版证明了最优的 84 个算例，Rust 版重解，84 个的最优值、下限、节点数、路线数都相同。在 Rust 代码里故意改坏 20 处，测试抓住 20 处（单靠 Rust 自己的单元测试能抓住 16 处）。
+
+**快多少。** 一次调用：25 个客户快 4.9–79 倍，50 个客户快 5.6–23 倍，100 个客户快 7.5–24 倍。整个求解：50 个客户的 56 个算例，每个限 300 秒处理器时间，Python 版证明 48 个，Rust 版证明 52 个；多出来的是 R206、R210、R211、RC204。时间窗窄的 29 个里两版都证明了的，处理器时间中位数只快 3.1 倍，原因见下。
 <!-- END:rust_zh -->
 
 <!-- BEGIN:rust_tables -->
-（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+一次精确调用 / one exact pricing call:
+
+| 客户 / customers | 算例 / instance | 第几轮的价格 / prices from round | Python (ms) | Rust (ms) | 快多少倍，中位数（四分位）/ times faster, median (quartiles) |
+|---|---|---|---|---|---|
+| 25 | R104 | 中间 / middle | 31.6 | 6.5 | **4.9** (4.8–4.9) |
+| 25 | R104 | 最后 / last | 9.9 | 0.13 | **79** (79–80) |
+| 25 | C104 | 中间 / middle | 151 | 8.2 | **18.5** (18.4–18.7) |
+| 25 | C104 | 最后 / last | 58.0 | 2.9 | **20** (20–21) |
+| 25 | RC204 | 中间 / middle | 309 | 13.2 | **24** (22–24) |
+| 25 | RC204 | 最后 / last | 163 | 6.3 | **26** (25–26) |
+| 50 | R104 | 中间 / middle | 226 | 40.3 | **5.6** (5.5–5.7) |
+| 50 | R104 | 最后 / last | 66.9 | 6.4 | **10.6** (10.2–10.8) |
+| 50 | C104 | 中间 / middle | 630 | 27.9 | **22** (22–23) |
+| 50 | C104 | 最后 / last | 787 | 33.6 | **23** (23–23) |
+| 50 | RC204 | 中间 / middle | 2836 | 126 | **23** (22–23) |
+| 50 | RC204 | 最后 / last | 1876 | 83.0 | **22** (22–23) |
+| 100 | R104 | 中间 / middle | 1016 | 138 | **7.5** (7.4–7.6) |
+| 100 | R104 | 最后 / last | 351 | 29.3 | **12.0** (11.6–12.4) |
+| 100 | C104 | 中间 / middle | 2602 | 110 | **24** (23–24) |
+| 100 | C104 | 最后 / last | 2154 | 88.9 | **24** (24–25) |
+| 100 | RC201 | 中间 / middle | 4548 | 185 | **24** (23–25) |
+| 100 | RC201 | 最后 / last | 2986 | 133 | **23** (22–23) |
+
+整个求解，50 个客户，证明最优的个数（处理器时间）/ whole search, 50 customers, optima proven within that much processor time:
+
+| 族 / family | 算例 / instances | Python ≤ 30 s | ≤ 60 s | ≤ 300 s | Rust ≤ 30 s | ≤ 60 s | ≤ 300 s | 都证明了的，快多少倍：中位数（范围）/ times faster where both proved: median (range) |
+|---|---|---|---|---|---|---|---|---|
+| C1 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 3.8 (3.0–15.0) |
+| R1 | 12 | 10 | 10 | 11 | 10 | 10 | 11 | 1.7 (1.2–5.5) |
+| RC1 | 8 | 4 | 5 | 8 | 5 | 8 | 8 | 3.7 (1.1–18.8) |
+| C2 | 8 | 4 | 7 | 8 | 7 | 8 | 8 | 2.2 (1.4–7.7) |
+| R2 | 11 | 2 | 2 | 5 | 3 | 5 | 8 | 2.7 (2.1–3.3) |
+| RC2 | 8 | 3 | 5 | 7 | 6 | 7 | 8 | 5.8 (3.6–9.0) |
+| **全部 / all** | 56 | 32 | 38 | 48 | 40 | 47 | 52 | 3.0 (1.1–18.8) |
+
+小服务，每个请求 20 个订单，一个逻辑处理器 / small service, 20 orders per request, one logical processor:
+
+|  | 每分钟请求 / requests per minute | 中位响应 / median (s) | 95 分位响应 / 95th percentile (s) | 最慢 / slowest (s) | 内存峰值 / peak memory (MiB) | 每千个请求的处理器小时 / processor hours per 1000 requests |
+|---|---|---|---|---|---|---|
+| Python | 108 | 0.20 | 2.58 | 6.1 | 97 | 0.152 |
+| Rust | 239 | 0.08 | 1.26 | 2.4 | 83 | 0.069 |
 <!-- END:rust_tables -->
 
 <!-- BEGIN:rust_notes -->
-（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+- **没有变快的部分**：解线性规划。求解器 HiGHS 本来就不是 Python，换语言帮不上它。换成 Rust 以后，它占总时间的 40%–67%，成了大头；标号搜索降到 6%–47%。下一步该想的是少解几次线性规划，不是继续压这一步。
+- **帮得最少的一种搜索**：一次精确调用要搜三遍，前两遍粗算下限，第三遍才细算。R104（50 个客户，货量分 201 档）前两遍快 31–35 倍，第三遍只快 4.1 倍：这一遍大部分时间在往一张大表里写数（每个客户 102,912 格），Python 版的这一步本来就交给 numpy，也是编译过的代码。货量不用细分的 RC204，第三遍快 19.5 倍。
+- 很小的调用（3–5 个客户）从约 222 微秒降到约 15 微秒，倍数不小（14.6 倍），省下的只是零点几毫秒。求解前的准备（50 个客户）反而慢 1.2 倍，因为要多转换一份数据；每个算例只做一次。
+- ALNS 没有改写：时间摊在很多小的 numpy 调用里，最大的单个函数只占 17%。
+- 小服务：同样 200 个请求，两版的回答完全相同。运行费用举例：**假设**一个处理器小时 0.05 美元（假设，不是报价），每千个请求 Python 版约 0.0076 美元，Rust 版约 0.0034 美元。费用本来就很小，差别主要在响应时间：95 分位从 2.58 秒降到 1.26 秒。没有算网络、排队和空闲的机器。
+- Rust 版限时内仍没有证明的 4 个：R108、R204、R207、R208。
+- 与公布的最优值对照：Rust 版证明的 52 个里，51 个与 1c 用的主要来源相同。RC204：这里是 444.2，主要来源写 442.2，另一份来源写 444.2。
+- 对照事先定的标准：50 个客户的一次调用至少快 5 倍，最少的一个 5.6 倍，达到；时间窗窄的整个求解，中位数至少快 1.5 倍，实际 3.1 倍，达到；限时内至少多证明 1 个，实际多 4 个，达到。
 <!-- END:rust_notes -->
 
 <!-- BEGIN:rust_en -->
-（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+**In English.** Profiling showed that the label search (finding new routes, section 1c) takes 47%–96% of the time in pure Python. That one step was written again in Rust (`rust/`, 803 lines without tests, no `unsafe`); the Python version stays, and `engine="auto"` falls back to it when the module is not built. Equality came before speed: 6000 random pricing questions and 84 of 84 stored searches give identical answers, down to the number of nodes and columns, and 20 of 20 errors planted in the Rust code are caught by the tests. One exact call is 4.9–79 times faster with 25 customers, 5.6–23 times faster with 50 customers, 7.5–24 times faster with 100 customers. Over a whole search the gain is smaller: of the 56 instances with 50 customers, 52 are proven optimal within 300 processor seconds, against 48 in Python, but on the 28 narrow-window instances that both prove the median saving is only a factor of 3.1: the linear programs were never Python, and they now take 40%–67% of the time. As a small service (20 orders per request, one logical processor, no network, no queue) it answers 239 requests per minute instead of 108, with a 95th percentile of 1.26 s instead of 2.58 s.
 <!-- END:rust_en -->
 
 编译（可选，需要 [Rust](https://rustup.rs)，不需要另装 Python 包）和重跑 / build (optional) and rerun:
@@ -535,7 +587,7 @@ python scripts/run_rust_core.py --stage profile speed parts tiny service --assem
 做之前定好的评判办法和“什么情况算失败”见 [docs/DESIGN-rust-core.md](docs/DESIGN-rust-core.md)。
 
 <!-- BEGIN:rust_machine -->
-（待填：`results/rust_core.json` 还没有生成，`check_readme.py --check` 会报错 / not filled in yet）
+`rust_core.json`：11th Gen Intel(R) Core(TM) i7-11370H @ 3.30GHz，8 逻辑核，Windows-10-10.0.26300-SP0，Python 3.11.5，numpy 2.4.6，rustc 1.97.1 (8bab26f4f 2026-07-14)，提交 `12e9bc7`、`62b12be`、`93e0c62`、`c5d5e46`、`dfb0b1c`。单次调用和小服务单线程，趁机器较空时量：别的程序同时占用的处理器，中位数 15%，最多 25%；超过 25% 的作废重量（单次调用采用 234 对，作废 246 对）。整个求解同时跑 3 个进程，两版轮流排队，每个算例每版跑一次，只看处理器时间。100 客户的 RC204 用 Python 一次超过一分钟，按事先写好的规则换成 RC201。
 <!-- END:rust_machine -->
 
 ### 2 无人机变体 / Drone variant

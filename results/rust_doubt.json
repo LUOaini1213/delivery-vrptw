@@ -6,7 +6,7 @@
   "python": "3.11.5",
   "numpy": "2.4.6",
   "scipy": "1.17.1",
-  "git_commit": "62b12be5f203b286821154b10dd1dfcaacd5e948",
+  "git_commit": "14f8d47d58e576b671b72cab9669e5cec587136b",
   "git_dirty": true
  },
  "checks": [
@@ -14,8 +14,8 @@
    "instance": "RC204",
    "n": 50,
    "root_bound": 444.2,
-   "plan": 0.0,
-   "feasible": false,
+   "plan": 444.2,
+   "feasible": true,
    "routes": [
     [
      0,
