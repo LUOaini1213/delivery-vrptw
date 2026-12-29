@@ -416,9 +416,9 @@ def block_replay(d):
 
 
 def count_tests():
-    # COPT is optional: count what every machine has, so that the number does not depend on it
+    # COPT and the Rust module are optional: count what every machine has, so that the number does not depend on them
     p = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider"],
-                       cwd=ROOT, capture_output=True, text=True, env={**os.environ, "VRPTW_NO_COPT": "1"})
+                       cwd=ROOT, capture_output=True, text=True, env={**os.environ, "VRPTW_NO_COPT": "1", "VRPTW_NO_RUST": "1"})
     m = re.search(r"(\d+) tests? collected", p.stdout)
     if not m:
         raise SystemExit("could not count tests:\n" + p.stdout[-2000:])
@@ -426,7 +426,7 @@ def count_tests():
 
 
 def block_tests(_):
-    return f"`python -m pytest -q` 共 {count_tests()} 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍）。"
+    return f"`python -m pytest -q` 共 {count_tests()} 个测试（装了可选的 COPT 时会多一些，同样的检查换一个求解器再做一遍；编译了可选的 Rust 核心时，再多一组两种语言逐位对照的测试）。"
 
 
 def block_machine(_):

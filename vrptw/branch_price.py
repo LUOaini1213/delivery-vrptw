@@ -31,7 +31,8 @@ import numpy as np
 
 from .checker import evaluate
 from .construct import best_i1
-from .pricing import RC_EPS, NgSets, Pricer, PricingTimeout, RouteData
+from .engine import make_pricer
+from .pricing import RC_EPS, NgSets, PricingTimeout, RouteData
 from .solvers import COPT_FREE_LIMIT, make_master, solve_milp
 
 LP_EPS = 1e-6
@@ -63,13 +64,15 @@ def _bound_value(pi, sigma, min_rc, low, high):
 
 class BranchPrice:
     def __init__(self, inst, solver="highs", ng_size=10, ng_max=None, cost_step=None, time_limit=None,
-                 max_routes_per_call=60, node_limit=None, trace=None, start_routes=True, trials=60, area_size=12):
+                 max_routes_per_call=60, node_limit=None, trace=None, start_routes=True, trials=60, area_size=12,
+                 engine="auto"):
         """cost_step: if every route cost is a multiple of this number, bounds are rounded up to it.
         Without it "optimal" means optimal up to about RC_EPS per vehicle.
 
         time_limit counts the seconds this process really computed (CPU time), not the clock on the wall:
         other programs on the machine must not decide what counts as solved.
         trials: how many roads and how many areas are tried before each split. area_size: largest area.
+        engine: who does the label search, "python", "rust" or "auto"; the answers are the same (engine.py).
         """
         self.inst, self.solver = inst, solver
         self.data = RouteData(inst)
@@ -79,7 +82,7 @@ class BranchPrice:
         if ng_max is None:                 # the lookup tables hold 2^(size-1) x load levels numbers per customer
             ng_max = max(ng_size, 1 + min(12, int(math.log2(MAX_TABLE / (self.data.max_level + 1)))))
         self.ng = NgSets(self.data.neighbour_sets(ng_size), ng_max)
-        self.pricer = Pricer(self.data, self.ng)
+        self.pricer = make_pricer(self.data, self.ng, engine)
         if cost_step is not None:
             self._check_step(cost_step)
         self.step = cost_step

@@ -237,7 +237,10 @@ def make_copy(dst: Path, *, root=None, excluded_paths=()):
         ignored = []
         for name in names:
             candidate = (Path(directory) / name).resolve()
+            # _labels.*: the compiled Rust module. Mutants here are in Python code, so the copies must run Python;
+            # defects in the Rust code are planted by scripts/mutation_rust.py.
             if (name in {"__pycache__", ".pytest_cache"} or name.endswith((".pyc", ".pyo", ".log"))
+                    or name.startswith("_labels.")
                     or any(candidate == p or candidate.is_relative_to(p) for p in excluded)):
                 ignored.append(name)
         return ignored

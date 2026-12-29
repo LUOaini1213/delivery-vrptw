@@ -246,11 +246,16 @@ class Pricer:
         found, parent, node, _ = self._sweep(d.forward, pi, -sigma, forbidden, self.ng, True, back, deadline, credit)
         return self._collect(found, parent, node, max_routes)
 
+    def _both_ways(self, pi, sigma, forbidden, deadline, credit):
+        """Step functions of a forward and a backward sweep with a little memory, neither pruned by the other."""
+        d = self.data
+        return (self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline, credit)[3],
+                self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline, credit)[3])
+
     def arc_bounds(self, pi, sigma, forbidden=frozenset(), deadline=None, credit=None):
         """For every allowed road i -> j: no route that uses it has a reduced cost below this number."""
         d = self.data
-        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline, credit)[3]
-        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline, credit)[3]
+        ahead, back = self._both_ways(pi, sigma, forbidden, deadline, credit)
         H, out = d.horizon, {}
         for i, j in d.arcs:
             if (i, j) in forbidden:

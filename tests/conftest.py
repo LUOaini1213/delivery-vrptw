@@ -6,7 +6,11 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from vrptw.engine import available_engines  # noqa: E402
 from vrptw.instance import EnergyModel, make_instance  # noqa: E402
+
+# without the compiled module there is nothing to compare; tests/test_engine_choice.py covers that situation
+collect_ignore = [] if "rust" in available_engines() else ["test_rust_core.py"]
 
 
 def random_instance(seed, n=6, n_depots=1, energy=False, tight=True, max_vehicles=None, w_energy=None):

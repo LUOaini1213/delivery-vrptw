@@ -6,3 +6,5 @@ prof.out
 artifacts/
 results/mutation-runs/
 .venv*/
+rust/target/
+vrptw/_labels.*
