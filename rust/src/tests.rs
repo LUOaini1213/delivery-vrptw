@@ -365,14 +365,27 @@ fn a_window_that_closes_on_arrival_is_met_and_one_that_closed_before_is_not() {
             exact(&town.network(), &mut Workspace::default(), &FOUR_PRICES, 0.0, &roads, &everyone(4)).collect(99).0;
         assert_eq!(routes.iter().any(|(_, r)| r.contains(&2)), served);
     }
-    // the depot closes too: B, D, A is back at 16
+    // the depot closes too: B, D, A is back at 16. The quick variant has no bounds from the other direction, so
+    // there the check at the end of the route stands alone.
     for (closing, home) in [(16.0, true), (15.9, false)] {
         let mut town = four_customers();
         town.due[0] = closing;
-        let roads = Roads::new(5, &[], None).unwrap();
-        let routes =
-            exact(&town.network(), &mut Workspace::default(), &FOUR_PRICES, 0.0, &roads, &everyone(4)).collect(99).0;
-        assert_eq!(routes.iter().any(|(_, r)| *r == [0, 2, 4, 1, 0]), home);
+        let (net, roads, memory) = (town.network(), Roads::new(5, &[], None).unwrap(), everyone(4));
+        let slow = exact(&net, &mut Workspace::default(), &FOUR_PRICES, 0.0, &roads, &memory);
+        let question = Question {
+            way: Way::Forward,
+            prices: &FOUR_PRICES,
+            start_cost: 0.0,
+            roads: &roads,
+            memory: &memory,
+            use_load: true,
+            remember_all: true,
+            bounds: None,
+        };
+        let quick = one_sweep(&net, &mut Workspace::default(), question);
+        for answer in [slow, quick] {
+            assert_eq!(answer.collect(99).0.iter().any(|(_, r)| *r == [0, 2, 4, 1, 0]), home);
+        }
     }
 }
 

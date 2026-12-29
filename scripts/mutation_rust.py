@@ -61,8 +61,8 @@ MUTANTS = [
     ("R17", SWEEP, ".then(a.id.cmp(&b.id))", ".then(b.id.cmp(&a.id))", "ties are broken the other way round"),
     ("R18", SWEEP, "slice: net.slice * (1.0 - 1e-9),", "slice: net.slice * 2.0,",
      "time slices too long: labels are written into the slice that is being read, and lost"),
-    ("R19", SWEEP, "back[j].at(net.horizon - (start + t).max(way.ready[j]))", "back[j].at(net.horizon - (start + t))",
-     "road bounds ignore waiting for a window to open"),
+    ("R19", SWEEP, "cost - sigma + onward(way.ready[0])", "cost + onward(way.ready[0])",
+     "road bounds forget the price of the vehicle"),
     ("R20", SWEEP, "if label.time <= home.latest && cost < -RC_EPS {", "if label.time <= home.latest && cost < 0.0 {",
      "routes that gain nothing are reported as attractive"),
 ]

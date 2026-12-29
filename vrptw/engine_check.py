@@ -27,8 +27,9 @@ def random_case(seed):
     coords = rng.integers(0, grid, (n + 1, 2)).astype(float)
     demand = np.r_[0, rng.integers(1, 6, n)]
     width = float(rng.choice([15.0, 40.0, 150.0]))
-    ready = np.r_[0, rng.integers(0, 60, n)].astype(float)
-    due = np.r_[150.0, np.minimum(ready[1:] + rng.uniform(5, width, n).round(0 if whole else 1), 150.0)]
+    closing = float(rng.choice([50.0, 90.0, 150.0]))     # 50: some routes come home too late
+    ready = np.r_[0, rng.integers(0, int(0.4 * closing), n)].astype(float)
+    due = np.r_[closing, np.minimum(ready[1:] + rng.uniform(5, width, n).round(0 if whole else 1), closing)]
     capacity = int(rng.choice([5, 9, 14, 200]))  # 200: loads can never bind
     inst = make_instance(f"random-{seed}", coords, demand, ready, due, np.r_[0, np.full(n, 3.0)], capacity)
     d = truncate(inst.dist, 0 if whole else 1)
