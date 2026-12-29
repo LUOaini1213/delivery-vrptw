@@ -368,6 +368,8 @@ def run_stage(stage, workers, stop_at, machine):
             if result is not None:
                 break
             print(stage, *piece, "thrown away: other programs were busy", flush=True)
+            with open(WORK / f"{stage}-thrown-away.jsonl", "a", encoding="utf-8", newline="\n") as fh:
+                fh.write(json.dumps({"piece": piece, "at": time.strftime("%Y-%m-%d %H:%M")}) + "\n")
             time.sleep(15)
             result = run_piece(stage, piece)
         if result is None:
@@ -414,6 +416,9 @@ def assemble():
         doc[stage] = {"workers": sorted({r["workers"] for r in rows}), "commits": sorted({r["commit"] for r in rows}),
                       "from": min(r["at"] for r in rows), "to": max(r["at"] for r in rows),
                       "runs": [{"piece": r["piece"], **r["result"]} for r in rows]}
+        away = WORK / f"{stage}-thrown-away.jsonl"
+        if stage == "service":
+            doc[stage]["thrown_away"] = len(away.read_text(encoding="utf-8").splitlines()) if away.exists() else 0
     write_json(OUT, doc)
     print(f"wrote {OUT.relative_to(ROOT)}")
 

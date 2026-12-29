@@ -7,6 +7,10 @@ pub const TIME_TOL: f64 = 1e-9;
 pub type Customers = u128;
 pub const MAX_CUSTOMERS: usize = 128;
 
+/// Finer grading of the loads is refused, as in `vrptw/pricing.py`. Two loads below this can be added without
+/// leaving the range of `u32`.
+pub const MAX_LEVELS: u32 = 1 << 20;
+
 pub fn bit(customer: usize) -> Customers {
     1 << (customer - 1)
 }
@@ -94,6 +98,9 @@ impl Network {
         }
         if self.level.len() != nodes {
             return Err("one load level per node is needed".into());
+        }
+        if self.max_level >= MAX_LEVELS || self.level.iter().any(|&l| l > self.max_level) {
+            return Err(format!("loads must be at most the capacity, and that below {MAX_LEVELS} levels"));
         }
         for way in [&self.forward, &self.backward] {
             let lists = [way.ready.len(), way.due.len(), way.reach.len()];

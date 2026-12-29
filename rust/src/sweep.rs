@@ -10,8 +10,10 @@ use crate::network::{bit, count_up_to, Customers, Network, Reach, Roads, Way, TI
 pub const DOM_TOL: f64 = 1e-10;
 /// A route must have a reduced cost below `-RC_EPS` to count as attractive.
 pub const RC_EPS: f64 = 1e-6;
-/// Larger memory sets would need tables with more than 2^20 rows per customer.
-pub const MAX_REMEMBERED: u32 = 20;
+/// How many customers one customer can remember besides itself; the same limit as in `vrptw/pricing.py`.
+pub const MAX_OTHERS: u32 = 15;
+/// Most numbers in the tables of all customers together (512 MiB); the same limit as in `vrptw/pricing.py`.
+pub const MAX_CELLS: u64 = 1 << 26;
 
 /// Smallest reduced cost of any label at one customer by a given time: a falling step function.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -115,9 +117,13 @@ impl Answer {
     }
 }
 
-/// The time limit passed during a sweep; nothing can be concluded from it.
+/// Why a sweep gave no answer; nothing can be concluded from it.
 #[derive(Debug, PartialEq, Eq)]
-pub struct OutOfTime;
+pub enum Stopped {
+    OutOfTime,
+    /// The tables would be too large. Noticed before any memory was asked for.
+    TooLarge(String),
+}
 
 /// A partial route waiting for its time slice.
 #[derive(Clone, Copy, Debug)]
@@ -189,6 +195,12 @@ pub struct Workspace {
 }
 
 impl Workspace {
+    /// Numbers held in the tables of all customers (for the tests).
+    #[cfg(test)]
+    pub fn table_cells(&self) -> usize {
+        self.tables.iter().map(|t| t.cost.len()).sum()
+    }
+
     /// Wipe what a sweep left behind, also after it was cut short.
     fn wipe(&mut self) {
         self.tables.iter_mut().for_each(Table::wipe);
@@ -245,14 +257,31 @@ struct Search<'a> {
     by_load: bool,
 }
 
+/// Refuse a question whose tables would not fit.
+fn check_size(question: &Question, columns: u64) -> Result<(), Stopped> {
+    let others = |(k, set): (usize, &Customers)| (set & !bit(k + 1)).count_ones();
+    let most = question.memory.iter().enumerate().map(others).max().unwrap_or(0);
+    if most > MAX_OTHERS {
+        return Err(Stopped::TooLarge(format!("a customer can remember at most {MAX_OTHERS} others, not {most}")));
+    }
+    let cells = columns * question.memory.iter().enumerate().map(others).map(|w| 1u64 << w).sum::<u64>();
+    if cells > MAX_CELLS {
+        return Err(Stopped::TooLarge(format!(
+            "the search tables would need {cells} numbers, at most {MAX_CELLS} are allowed"
+        )));
+    }
+    Ok(())
+}
+
 /// Run one sweep. `out_of_time` is asked once per time slice.
 pub fn sweep(
     net: &Network,
     work: &mut Workspace,
     question: &Question,
     out_of_time: &mut dyn FnMut() -> bool,
-) -> Result<Answer, OutOfTime> {
+) -> Result<Answer, Stopped> {
     let search = Search::new(net, question);
+    check_size(question, search.columns() as u64)?;
     let answer = search.run(work, out_of_time);
     work.wipe();
     answer
@@ -308,9 +337,17 @@ impl<'a> Search<'a> {
         ((time - self.opening) / self.slice) as usize
     }
 
-    fn run(&self, work: &mut Workspace, out_of_time: &mut dyn FnMut() -> bool) -> Result<Answer, OutOfTime> {
+    fn columns(&self) -> usize {
+        if self.by_load {
+            self.max_level as usize + 1
+        } else {
+            1
+        }
+    }
+
+    fn run(&self, work: &mut Workspace, out_of_time: &mut dyn FnMut() -> bool) -> Result<Answer, Stopped> {
         let nodes = self.stops.len() + 1;
-        let columns = if self.by_load { self.max_level as usize + 1 } else { 1 };
+        let columns = self.columns();
         work.tables.resize_with(nodes, Table::default);
         for (table, stop) in work.tables[1..].iter_mut().zip(&self.stops) {
             table.resize(1 << stop.others.len(), columns);
@@ -338,7 +375,7 @@ impl<'a> Search<'a> {
                 continue;
             }
             if out_of_time() {
-                return Err(OutOfTime);
+                return Err(Stopped::OutOfTime);
             }
             // Take the slice out of the workspace: while its labels are read, new ones are written to later
             // slices. It is put back empty afterwards, so its memory is used again.

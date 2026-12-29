@@ -57,9 +57,15 @@ class RustPricer(Pricer):
         self._roads = (None, None, None)
 
     def _prepared(self, forbidden, credit):
-        """Closed roads and credits as a Rust object; the sweeps of one pricing call share it."""
+        """Closed roads and credits as a Rust object. The last one is used again for the very same two objects, but
+        only if nobody can have changed them since: a frozenset, and a tuple of tuples (or no credits)."""
         if self._roads[0] is not forbidden or self._roads[1] is not credit:
-            self._roads = (forbidden, credit, self._rust.Roads(self.data.n + 1, list(forbidden), credit))
+            roads = self._rust.Roads(self.data.n + 1, list(forbidden), credit)
+            fixed = type(forbidden) is frozenset and (credit is None or type(credit) is tuple
+                                                      and all(type(row) is tuple for row in credit))
+            if not fixed:
+                return roads
+            self._roads = (forbidden, credit, roads)
         return self._roads[2]
 
     def _sweep(self, way, pi, start_cost, forbidden, ng, use_load, bounds, deadline, credit=None, remember_all=False):

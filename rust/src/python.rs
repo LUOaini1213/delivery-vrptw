@@ -8,7 +8,7 @@ use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
 use crate::network::{Arc, Customers, Direction, Network, Reach, Roads, Way};
-use crate::sweep::{sweep, through_roads, Answer, OutOfTime, Question, Workspace, MAX_REMEMBERED};
+use crate::sweep::{sweep, through_roads, Answer, Question, Stopped, Workspace};
 
 type Arcs = Vec<(usize, usize, f64, f64)>;
 type Reaches = Vec<Option<(Vec<f64>, Vec<Customers>)>>;
@@ -119,9 +119,6 @@ impl Engine {
         if bounds.is_some_and(|b| b.0.steps.len() != n + 1) {
             return Err(wrong("the bounds belong to another instance"));
         }
-        if memory.iter().any(|m| m.count_ones() > MAX_REMEMBERED + 1) {
-            return Err(wrong(format!("a customer can remember at most {MAX_REMEMBERED} others")));
-        }
         let way = if backward { Way::Backward } else { Way::Forward };
         let bounds = bounds.map(|b| b.0.steps.as_slice());
         let question = Question {
@@ -151,7 +148,8 @@ impl Engine {
         let answer = sweep(&self.net, &mut self.work, &question, &mut out_of_time);
         match (answer, clock_error) {
             (_, Some(error)) => Err(error),
-            (Err(OutOfTime), None) => Err(PyTimeoutError::new_err("the deadline passed inside a sweep")),
+            (Err(Stopped::OutOfTime), None) => Err(PyTimeoutError::new_err("the deadline passed inside a sweep")),
+            (Err(Stopped::TooLarge(why)), None) => Err(wrong(why)),
             (Ok(answer), None) => Ok(Swept(answer)),
         }
     }
@@ -186,4 +184,10 @@ mod _labels {
 
     #[pymodule_export]
     const MAX_CUSTOMERS: usize = crate::network::MAX_CUSTOMERS;
+    #[pymodule_export]
+    const MAX_LEVELS: u32 = crate::network::MAX_LEVELS;
+    #[pymodule_export]
+    const MAX_OTHERS: u32 = crate::sweep::MAX_OTHERS;
+    #[pymodule_export]
+    const MAX_CELLS: u64 = crate::sweep::MAX_CELLS;
 }

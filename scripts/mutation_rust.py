@@ -65,7 +65,12 @@ MUTANTS = [
      "road bounds forget the price of the vehicle"),
     ("R20", SWEEP, "if label.time <= home.latest && cost < -RC_EPS {", "if label.time <= home.latest && cost < 0.0 {",
      "routes that gain nothing are reported as attractive"),
+    ("R21", NET, "1 << (customer - 1)", "1 << ((customer - 1) % 64)", "sets of customers: 65 is mistaken for 1, 66 for 2, and so on"),
+    ("R22", NET, "self.max_level >= MAX_LEVELS || ", "", "loads so large that their sum leaves the range of the numbers are let in"),
 ]
+# What the first runs showed; stored with the results so that the README can say it.
+HISTORY = {"first_run": {"planted": 20, "caught": 18, "gap_closed": ["R13"], "replaced_because_it_changed_nothing": ["R19"]},
+           "after_an_independent_review": {"added": ["R21", "R22"], "missed_before_a_test_was_added": ["R21", "R22"]}}
 CONTROLS = [("BASE", None, "", "", "unchanged copy: must pass"),
             ("SAME", SWEEP, "/// Labels this close in reduced cost count as equal.", "/// Labels this near in reduced cost count as equal.",
              "a changed comment: must pass")]
@@ -138,7 +143,7 @@ def main():
         write_json(RESULTS / "rust_mutation.json", {
             "what": "deliberate defects in the Rust code; caught = at least one test failed",
             "finished_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"), **git_info(),
-            "controls": [{"id": c["id"], "defect": c["defect"], "passed": not c["caught"]} for c in controls],
+            "history": HISTORY, "controls": [{"id": c["id"], "defect": c["defect"], "passed": not c["caught"]} for c in controls],
             "total": len(rows), "caught": caught, "by_unit_tests": sum(bool(r["unit_tests_failed"]) for r in rows),
             "by_comparison": sum(bool(r["comparison_tests_failed"]) for r in rows), "mutants": rows})
     return 0 if caught == len(rows) else 1

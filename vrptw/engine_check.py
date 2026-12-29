@@ -28,8 +28,15 @@ def random_case(seed):
     demand = np.r_[0, rng.integers(1, 6, n)]
     width = float(rng.choice([15.0, 40.0, 150.0]))
     closing = float(rng.choice([50.0, 90.0, 150.0]))     # 50: some routes come home too late
-    ready = np.r_[0, rng.integers(0, int(0.4 * closing), n)].astype(float)
+    opening = float(rng.choice([0.0, 0.0, 15.0]))
+    ready = np.r_[opening, rng.integers(0, int(0.4 * closing), n)].astype(float)
     due = np.r_[closing, np.minimum(ready[1:] + rng.uniform(5, width, n).round(0 if whole else 1), closing)]
+    if rng.random() < 0.3:                       # some customers do not keep to the depot's opening hours
+        odd = 1 + rng.permutation(n)[:int(rng.integers(1, n + 1))]
+        due[odd] += rng.choice([20.0, 300.0, 1e6], len(odd))
+        never = odd[rng.random(len(odd)) < 0.15]
+        ready[never] = closing + 5.0
+        due[never] += closing
     capacity = int(rng.choice([5, 9, 14, 200]))  # 200: loads can never bind
     inst = make_instance(f"random-{seed}", coords, demand, ready, due, np.r_[0, np.full(n, 3.0)], capacity)
     d = truncate(inst.dist, 0 if whole else 1)
@@ -48,6 +55,25 @@ def random_case(seed):
     grow = [(int(i), int(j)) for i, j in rng.integers(1, n + 1, (3, 2))] if rng.random() < 0.5 else []
     return {"inst": inst, "pi": tuple(pi.tolist()), "sigma": sigma, "closed": closed, "credit": credit,
             "memory": size, "grow": grow, "max_routes": int(rng.choice([1, 8, 60]))}
+
+
+def large_case(n):
+    """n customers, up to 128. Customer j + 64 is next door to customer j and open at the same hours, so good routes
+    visit both: a set of customers that confused the two would not get away with it."""
+    rng = np.random.default_rng(n)
+    base = min(n, 64)
+    at = rng.integers(0, 61, (base + 1, 2)).astype(float)
+    ready = np.r_[0.0, rng.integers(0, 150, base)]
+    due = np.r_[230.0, np.minimum(ready[1:] + 40.0, 200.0)]
+    twin = np.r_[np.arange(base + 1), np.arange(65, n + 1) - 64]
+    coords = at[twin] + np.outer(np.arange(n + 1) > 64, [1.0, 0.0])
+    demand = np.r_[0, rng.integers(1, 5, n)]
+    inst = make_instance(f"large-{n}", coords, demand, ready[twin], due[twin], np.r_[0, np.full(n, 5.0)], 20)
+    d = truncate(inst.dist)
+    inst = replace(inst, dist=d, time=d.copy(), energy_dist=None)
+    pi = rng.uniform(0.2, 0.9, n) * 2 * d[0, 1:]
+    return {"inst": inst, "pi": tuple(pi.tolist()), "sigma": 0.0, "closed": frozenset({(1, 2), (n, 1)}), "credit": None,
+            "memory": 5, "grow": [(n, 1), (1, n)], "max_routes": 60}
 
 
 def answers(case, engine):
@@ -82,13 +108,17 @@ def all_routes(case):
 
 
 def compare(seed):
-    """Put one case to both engines. Returns counts; raises AssertionError with the seed if anything differs."""
-    case = random_case(seed)
+    """Put one random case to both engines. Returns counts; raises AssertionError with the seed if anything differs."""
+    return compare_case(random_case(seed), seed)
+
+
+def compare_case(case, seed):
     python, rust = answers(case, "python"), answers(case, "rust")
     for key, value in python.items():            # repr tells apart any two different floats, even 0.0 and -0.0
         assert repr(rust[key]) == repr(value), f"case {seed}: {key} differs"
     counts = {"cases": 1, "attractive": int(bool(rust["exact"][0])), "routes_checked": 0, "routes_with_repeats": 0,
-              "enumerated": 0}
+              "enumerated": 0, "odd_hours": int(np.any(case["inst"].due[1:] > case["inst"].due[0])
+                                                | np.any(case["inst"].ready[1:] < case["inst"].ready[0]))}
     for key in ("exact", "exact_after_growing", "quick"):
         for rc, route in rust[key][0]:
             assert abs(rc - reduced_cost(case, route)) < 1e-9, f"case {seed}: reduced cost of {route}"

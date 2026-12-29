@@ -198,7 +198,7 @@ class BranchPrice:
         for (area, _, _), p in zip(node.areas, area_prices):
             z = np.array([float(j in area) for j in range(self.n + 1)])
             total += p * np.outer(1.0 - z, z)
-        return total.tolist() if np.any(total) else None
+        return tuple(map(tuple, total.tolist())) if np.any(total) else None
 
     def _bound(self, node, prices, min_rc):
         """Lower bound of this part from prices alone, see _bound_value; every area adds what its rule is worth."""

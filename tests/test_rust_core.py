@@ -8,7 +8,7 @@ import pytest
 
 from vrptw.branch_price import solve_branch_price
 from vrptw.engine import EngineError, make_pricer, rust_module, source_fingerprint
-from vrptw.engine_check import compare
+from vrptw.engine_check import answers, compare, compare_case, large_case
 from vrptw.instance import make_instance
 from vrptw.optima import COST_STEP, load_truncated, published
 from vrptw.pricing import NgSets, Pricer, PricingTimeout, RouteData
@@ -33,6 +33,16 @@ def test_random_questions_get_identical_answers(chunk):
     assert total["cases"] == PER_CHUNK
     # the cases must not be trivial
     assert total["attractive"] > PER_CHUNK // 2 and total["routes_checked"] > 5 * PER_CHUNK and total["enumerated"] > 3
+    assert total["odd_hours"] > PER_CHUNK // 6
+
+
+@pytest.mark.parametrize("n", [65, 128])
+def test_more_than_64_customers(n):
+    """Sets of customers are 128 bits wide; the ones above 64 must not be mistaken for those 64 places before."""
+    case = large_case(n)
+    assert compare_case(case, f"large-{n}")["routes_checked"] > 60
+    routes = [r for key in ("exact", "quick") for _, r in answers(case, "rust")[key][0]]
+    assert any(j in r and j - 64 in r for r in routes for j in range(65, n + 1))
 
 
 @pytest.mark.parametrize("name,n", [("R101", 25), ("RC105", 25), ("C201", 25), ("R110", 25), ("RC201", 25), ("R105", 50)])

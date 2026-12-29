@@ -1,7 +1,9 @@
 //! The search against a hand example and against writing down every allowed route.
 
-use crate::network::{bit, count_up_to, Arc, Customers, Direction, Network, Reach, Roads, Way, TIME_TOL};
-use crate::sweep::{sweep, through_roads, Answer, OutOfTime, Question, Steps, Workspace, RC_EPS};
+use crate::network::{
+    bit, count_up_to, Arc, Customers, Direction, Network, Reach, Roads, Way, MAX_CUSTOMERS, TIME_TOL,
+};
+use crate::sweep::{sweep, through_roads, Answer, Question, Steps, Stopped, Workspace, RC_EPS};
 
 /// An instance as plain tables; node 0 is the depot. Service takes no extra time.
 #[derive(Clone)]
@@ -350,7 +352,7 @@ fn a_sweep_that_ran_out_of_time_leaves_no_traces() {
         slices += 1;
         slices > 2
     });
-    assert_eq!((stopped.unwrap_err(), slices), (OutOfTime, 3));
+    assert_eq!((stopped.unwrap_err(), slices), (Stopped::OutOfTime, 3));
     let again = one_sweep(&net, &mut work, question());
     assert_eq!((again.found, again.steps, again.kept), (fresh.found, fresh.steps, fresh.kept));
 }
@@ -422,11 +424,13 @@ fn step_functions_and_reach_lists_include_their_edges() {
 #[test]
 fn a_network_that_does_not_fit_together_is_refused() {
     let good = four_customers().network();
-    let breakages: [fn(&mut Network); 6] = [
+    let breakages: [fn(&mut Network); 8] = [
         |n| n.customers = 0,
         |n| n.customers = 129,
         |n| n.level.truncate(2),
         |n| n.slice = 0.0,
+        |n| n.max_level = u32::MAX,
+        |n| n.level[1] = n.max_level + 1,
         |n| n.forward.arcs[0].to = 9,
         |n| n.backward.reach[1].masks.clear(),
     ];
@@ -437,4 +441,48 @@ fn a_network_that_does_not_fit_together_is_refused() {
     }
     assert!(Roads::new(3, &[(0, 3)], None).is_err());
     assert!(Roads::new(3, &[], Some(vec![0.0; 8])).is_err());
+}
+
+#[test]
+fn every_customer_has_a_bit_of_its_own() {
+    let all = (1..=MAX_CUSTOMERS).map(bit).fold(0, |seen, b| {
+        assert_eq!((seen & b, b.count_ones()), (0, 1));
+        seen | b
+    });
+    assert_eq!(all, Customers::MAX);
+}
+
+#[test]
+fn a_question_with_too_large_tables_is_refused_and_asks_for_no_memory() {
+    let mut net = four_customers().network();
+    let roads = Roads::new(5, &[], None).unwrap();
+    let ask = |net: &Network, memory: &[Customers]| {
+        let question = Question {
+            way: Way::Forward,
+            prices: &FOUR_PRICES,
+            start_cost: 0.0,
+            roads: &roads,
+            memory,
+            use_load: true,
+            remember_all: false,
+            bounds: None,
+        };
+        let mut work = Workspace::default();
+        let answer = sweep(net, &mut work, &question, &mut || false);
+        (answer, work.table_cells())
+    };
+    // 16 others remembered by one customer (12 of them do not even exist here)
+    let mut memory = everyone(4);
+    memory[2] = (1 << 17) - 1;
+    let (answer, cells) = ask(&net, &memory);
+    assert_eq!(
+        (answer.unwrap_err(), cells),
+        (Stopped::TooLarge("a customer can remember at most 15 others, not 16".into()), 0)
+    );
+    // tables of 16 or 32 rows and 2^20 columns: more than 2^26 numbers together
+    net.max_level = (1 << 20) - 1;
+    let memory: Vec<Customers> = (1..=4).map(|j| 0b111110 | bit(j)).collect();
+    let (answer, cells) = ask(&net, &memory);
+    assert!(matches!(answer, Err(Stopped::TooLarge(why)) if why.starts_with("the search tables would need")));
+    assert_eq!(cells, 0);
 }
