@@ -391,7 +391,8 @@ def second_look(name):
     search = BranchPrice(load_truncated(name, 50), cost_step=COST_STEP, engine="rust")
     bound, values = search.column_generation(branch_price.Node(frozenset(), 1, search.fleet), stop_at_incumbent=False)
     assert all(abs(v - 1) < 1e-6 for v in values.values()), "the root solution is fractional"
-    ev = evaluate(search.inst, values)
+    ev = evaluate(search.inst, list(values))
+    assert ev.feasible, ev.violations[:3]
     pi, sigma = search.prices[:50], search.prices[50]
     found = {e: len(make_pricer(search.data, search.ng, e)._sweep(search.data.forward, pi, -sigma, frozenset(), search.ng,
                                                                    True, None, None)[0]) for e in ENGINES}
