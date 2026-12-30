@@ -42,6 +42,13 @@ DOM_TOL = 1e-10     # labels this close in reduced cost count as equal
 RC_EPS = 1e-6       # a route must have reduced cost below -RC_EPS to be added
 INF = float("inf")
 
+# Sizes that are refused before any memory is asked for; the Rust engine has the same limits. A search keeps a table
+# per customer with one row for every set of customers it can remember and one column for every load level.
+MAX_OTHERS = 15     # customers that one customer can remember besides itself
+MAX_LEVELS = 2 ** 20
+MAX_CELLS = 2 ** 26     # numbers in all tables together: 512 MiB
+MAX_SLICES = 2 ** 20
+
 
 class PricingTimeout(RuntimeError):
     """The deadline passed inside a pricing call; no bound can be drawn from it."""
@@ -87,7 +94,11 @@ class RouteData:
         self.n = inst.n_customers
         N = inst.n_nodes
         self.capacity = int(np.floor(inst.capacity + 1e-9))
-        ready, due = inst.ready.tolist(), inst.due.tolist()
+        # Nobody can be served while the depot is closed, so windows are cut to its opening hours (a customer may be
+        # open "until midnight"). Then every label lies between ready[0] and due[0], which is the time that the
+        # sweeps divide into slices, forwards and backwards. A customer without any time left gets no roads.
+        ready = [max(v, float(inst.ready[0])) for v in inst.ready.tolist()]
+        due = [min(v, float(inst.due[0])) for v in inst.due.tolist()]
         self.ready, self.due = ready, due
         self.dur = (inst.service[:, None] + inst.time).tolist()    # serve i, then drive to j
         cost = inst.w_dist * inst.dist + 0.0
@@ -108,14 +119,20 @@ class RouteData:
             unit = reduce(gcd, self.demand, 0) or 1
             self.level = [v // unit for v in self.demand]
             self.max_level = self.capacity // unit
+            if self.max_level >= MAX_LEVELS:
+                raise ValueError(f"the demands are too finely graded: {self.max_level + 1:,} load levels, at most "
+                                 f"{MAX_LEVELS:,} are possible; measure loads in a larger unit")
 
         self.arcs = [(i, j) for i in range(N) for j in range(N)
-                     if i != j and ready[i] + self.dur[i][j] <= due[j] + TIME_TOL
+                     if i != j and ready[i] <= due[i] and ready[j] <= due[j] and ready[i] + self.dur[i][j] <= due[j] + TIME_TOL
                      and self.level[i] + self.level[j] <= self.max_level]
         inner = [self.dur[i][j] for i, j in self.arcs if i and j]
         self.slice = min(inner) if inner else 1.0
         if self.slice <= 0:
             raise ValueError("service time plus travel time must be positive between any two customers")
+        if (due[0] - ready[0]) / self.slice > MAX_SLICES:
+            raise ValueError(f"the depot's opening hours are more than {MAX_SLICES:,} times as long as the shortest service "
+                             "plus drive between two customers; close the depot earlier")
 
         self.horizon = H = due[0]
         self.forward = _Direction(ready, due, self.dur, self.cost, self.arcs, self.bit)
@@ -176,6 +193,16 @@ class NgSets:
                 return False
             mem = (mem & self.mask[j]) | b
         return True
+
+
+def _check_tables(widths, columns):
+    """Refuse tables that would not fit, before they are made. widths: how many others each customer remembers."""
+    if max(widths) > MAX_OTHERS:
+        raise ValueError(f"a customer can remember at most {MAX_OTHERS} others, not {max(widths)}")
+    cells = columns * sum([1 << w for w in widths[1:]])
+    if cells > MAX_CELLS:
+        raise ValueError(f"the search tables would need {cells:,} numbers, at most {MAX_CELLS:,} are allowed; let customers "
+                         "remember fewer others or measure loads in a larger unit")
 
 
 _SUPERSETS: dict = {}
@@ -246,11 +273,16 @@ class Pricer:
         found, parent, node, _ = self._sweep(d.forward, pi, -sigma, forbidden, self.ng, True, back, deadline, credit)
         return self._collect(found, parent, node, max_routes)
 
+    def _both_ways(self, pi, sigma, forbidden, deadline, credit):
+        """Step functions of a forward and a backward sweep with a little memory, neither pruned by the other."""
+        d = self.data
+        return (self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline, credit)[3],
+                self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline, credit)[3])
+
     def arc_bounds(self, pi, sigma, forbidden=frozenset(), deadline=None, credit=None):
         """For every allowed road i -> j: no route that uses it has a reduced cost below this number."""
         d = self.data
-        ahead = self._sweep(d.forward, pi, -sigma, forbidden, self.medium, False, None, deadline, credit)[3]
-        back = self._sweep(d.backward, pi, 0.0, forbidden, self.medium, False, None, deadline, credit)[3]
+        ahead, back = self._both_ways(pi, sigma, forbidden, deadline, credit)
         H, out = d.horizon, {}
         for i, j in d.arcs:
             if (i, j) in forbidden:
@@ -284,10 +316,11 @@ class Pricer:
         top = d.max_level if use_load else 0
         by_load = top > 0 and not remember_all          # does dominance compare loads?
         H = d.horizon
-        rows, tables, widths = [None] * (n + 1), [None] * (n + 1), [0] * (n + 1)
+        rows, tables, columns = [None] * (n + 1), [None] * (n + 1), top + 1 if by_load else 1
+        widths = [0] + [len(ng.setup(i)[0]) for i in d.cust]
+        _check_tables(widths, columns)
         for i in d.cust:
-            widths[i] = len(ng.setup(i)[0])
-            tables[i] = np.full((1 << widths[i], top + 1 if by_load else 1), np.inf)
+            tables[i] = np.full((1 << widths[i], columns), np.inf)
             rows[i] = list(tables[i])
         # everything the inner loop needs to know about an arc, in one tuple
         out = [[] for _ in range(n + 1)]

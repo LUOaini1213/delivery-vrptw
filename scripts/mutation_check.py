@@ -181,6 +181,10 @@ MUTANTS = [
      "HiGHS master: a trial rule is never removed"),
     ("M68", "vrptw/branch_price.py", "max(1, math.ceil(need - 1e-9))", "max(1, math.ceil(need - 1e-9) + 1)",
      "areas: demands one visit more than the load requires"),
+    ("M70", "vrptw/pricing.py", "due = [min(v, float(inst.due[0])) for v in inst.due.tolist()]", "due = inst.due.tolist()",
+     "pricing: windows that run past the depot's closing time are not cut"),
+    ("M71", "vrptw/pricing.py", "    if max(widths) > MAX_OTHERS:\n", "    if False:\n",
+     "pricing: any number of remembered customers is accepted"),
 ]
 EQUIVALENT = ("M00", "vrptw/checker.py", "EPS = 1e-6\n", "EPS = 1e-6  # equivalent mutant\n",
               "equivalent mutant (comment only) - must SURVIVE")
@@ -190,7 +194,8 @@ HISTORY = ("First run on 2026-09-27: 28/30 killed. Survivors: M21 (inverted regr
            "lateness). Added `test_regret_repair_beats_greedy_on_constructed_case` and "
            "`test_lateness_is_measured_exactly`, then re-ran everything; the table below is that re-run.")
 
-COPY = ["vrptw", "tests", "scripts", "data", "results", "README.md", "MUTATION.md", "requirements-lock.txt",
+# rust: its sources only; the README states how many lines they have and a test checks that
+COPY = ["vrptw", "tests", "scripts", "data", "results", "rust", "README.md", "MUTATION.md", "requirements-lock.txt",
         "pyproject.toml", "pytest.ini", "setup.cfg", "conftest.py"]
 BASELINE = ("BASE", "", "", "", "unmodified copy - must PASS")
 
@@ -231,13 +236,16 @@ def preflight(root: Path, mutants):
 
 def make_copy(dst: Path, *, root=None, excluded_paths=()):
     root = Path(root or ROOT).resolve()
-    excluded = [root / "results" / "mutation-runs", *(Path(p).resolve() for p in excluded_paths)]
+    excluded = [root / "results" / "mutation-runs", root / "rust" / "target", *(Path(p).resolve() for p in excluded_paths)]
 
     def ignore(directory, names):
         ignored = []
         for name in names:
             candidate = (Path(directory) / name).resolve()
+            # _labels.*: the compiled Rust module. Mutants here are in Python code, so the copies must run Python;
+            # defects in the Rust code are planted by scripts/mutation_rust.py.
             if (name in {"__pycache__", ".pytest_cache"} or name.endswith((".pyc", ".pyo", ".log"))
+                    or name.startswith("_labels.")
                     or any(candidate == p or candidate.is_relative_to(p) for p in excluded)):
                 ignored.append(name)
         return ignored

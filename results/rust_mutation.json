@@ -1,0 +1,597 @@
+{
+ "what": "deliberate defects in the Rust code; caught = at least one test failed",
+ "finished_at_utc": "2026-12-29T18:58:26+00:00",
+ "git_commit": "d469deb4963b906103fea1e35fa5d6a712158fa8",
+ "git_dirty": false,
+ "history": {
+  "first_run": {
+   "planted": 20,
+   "caught": 18,
+   "gap_closed": [
+    "R13"
+   ],
+   "replaced_because_it_changed_nothing": [
+    "R19"
+   ]
+  },
+  "after_an_independent_review": {
+   "added": [
+    "R21",
+    "R22"
+   ],
+   "not_noticed_by_the_tests_before": [
+    "R21"
+   ]
+  }
+ },
+ "controls": [
+  {
+   "id": "BASE",
+   "defect": "unchanged copy: must pass",
+   "passed": true
+  },
+  {
+   "id": "SAME",
+   "defect": "a changed comment: must pass",
+   "passed": true
+  }
+ ],
+ "total": 22,
+ "caught": 22,
+ "by_unit_tests": 18,
+ "by_comparison": 20,
+ "mutants": [
+  {
+   "id": "R01",
+   "file": "rust/src/network.rs",
+   "defect": "step functions: a label exactly at the limit is overlooked",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::step_functions_and_reach_lists_include_their_edges"
+   ],
+   "comparison_tests_failed": [],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R02",
+   "file": "rust/src/network.rs",
+   "defect": "memory: customers that can no longer be reached are not forgotten",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::step_functions_and_reach_lists_include_their_edges"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R03",
+   "file": "rust/src/network.rs",
+   "defect": "backward sweep closes the opposite roads",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R04",
+   "file": "rust/src/network.rs",
+   "defect": "road credits get the wrong sign",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::hand_example_a_label_is_thrown_away"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R05",
+   "file": "rust/src/sweep.rs",
+   "defect": "dominance: a full vehicle also beats lighter ones",
+   "caught": true,
+   "unit_tests_failed": [
+    "sweep::table_tests::a_better_entry_replaces_and_a_worse_one_does_not",
+    "sweep::table_tests::an_entry_speaks_for_larger_memories_and_heavier_loads_only",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R06",
+   "file": "rust/src/sweep.rs",
+   "defect": "dominance: also beats labels that remember different customers",
+   "caught": true,
+   "unit_tests_failed": [
+    "sweep::table_tests::an_entry_speaks_for_larger_memories_and_heavier_loads_only",
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R07",
+   "file": "rust/src/sweep.rs",
+   "defect": "workspace: the tables of the previous sweep are not wiped",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_sweep_that_ran_out_of_time_leaves_no_traces",
+    "tests::a_window_that_closes_on_arrival_is_met_and_one_that_closed_before_is_not",
+    "tests::hand_example_a_label_is_thrown_away",
+    "tests::hand_example_with_four_customers",
+    "tests::only_a_few_routes_per_last_customer_are_returned",
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]",
+    "test_running_out_of_time_is_reported_and_leaves_the_engine_usable"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R08",
+   "file": "rust/src/sweep.rs",
+   "defect": "dominance: a label also beats one that is slightly cheaper",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R09",
+   "file": "rust/src/sweep.rs",
+   "defect": "capacity: the last free place in the vehicle is never used",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_window_that_closes_on_arrival_is_met_and_one_that_closed_before_is_not",
+    "tests::hand_example_a_label_is_thrown_away",
+    "tests::hand_example_with_four_customers",
+    "tests::only_a_few_routes_per_last_customer_are_returned",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R10",
+   "file": "rust/src/sweep.rs",
+   "defect": "time windows: a tenth too late is accepted",
+   "caught": true,
+   "unit_tests_failed": [],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R11",
+   "file": "rust/src/sweep.rs",
+   "defect": "time windows: service starts before the window opens",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes",
+    "tests::the_quick_variant_only_returns_real_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R12",
+   "file": "rust/src/sweep.rs",
+   "defect": "bounds: the price of a customer is counted twice",
+   "caught": true,
+   "unit_tests_failed": [],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R13",
+   "file": "rust/src/sweep.rs",
+   "defect": "the drive home is not counted when the depot closes",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_window_that_closes_on_arrival_is_met_and_one_that_closed_before_is_not"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R14",
+   "file": "rust/src/sweep.rs",
+   "defect": "quick search: a customer can be visited twice",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::the_quick_variant_only_returns_real_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R15",
+   "file": "rust/src/sweep.rs",
+   "defect": "dominance: loads are not compared at all",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_question_with_too_large_tables_is_refused_and_asks_for_no_memory",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R16",
+   "file": "rust/src/sweep.rs",
+   "defect": "one route too many per last customer is returned",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::only_a_few_routes_per_last_customer_are_returned"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R17",
+   "file": "rust/src/sweep.rs",
+   "defect": "ties are broken the other way round",
+   "caught": true,
+   "unit_tests_failed": [],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R18",
+   "file": "rust/src/sweep.rs",
+   "defect": "time slices too long: labels are written into the slice that is being read, and lost",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::only_a_few_routes_per_last_customer_are_returned",
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road",
+    "tests::smallest_reduced_cost_equals_writing_down_all_routes"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]",
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]",
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R19",
+   "file": "rust/src/sweep.rs",
+   "defect": "road bounds forget the price of the vehicle",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::road_bounds_never_exceed_the_cheapest_route_through_the_road"
+   ],
+   "comparison_tests_failed": [
+    "test_random_questions_get_identical_answers[0]",
+    "test_random_questions_get_identical_answers[1]",
+    "test_random_questions_get_identical_answers[2]",
+    "test_random_questions_get_identical_answers[3]",
+    "test_random_questions_get_identical_answers[4]",
+    "test_random_questions_get_identical_answers[5]",
+    "test_random_questions_get_identical_answers[6]",
+    "test_random_questions_get_identical_answers[7]",
+    "test_random_questions_get_identical_answers[8]",
+    "test_random_questions_get_identical_answers[9]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R20",
+   "file": "rust/src/sweep.rs",
+   "defect": "routes that gain nothing are reported as attractive",
+   "caught": true,
+   "unit_tests_failed": [],
+   "comparison_tests_failed": [
+    "test_the_whole_search_takes_the_same_path[R101-25]",
+    "test_the_whole_search_takes_the_same_path[RC105-25]",
+    "test_the_whole_search_takes_the_same_path[C201-25]",
+    "test_the_whole_search_takes_the_same_path[R110-25]",
+    "test_the_whole_search_takes_the_same_path[RC201-25]",
+    "test_the_whole_search_takes_the_same_path[R105-50]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R21",
+   "file": "rust/src/network.rs",
+   "defect": "sets of customers: 65 is mistaken for 1, 66 for 2, and so on",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::every_customer_has_a_bit_of_its_own"
+   ],
+   "comparison_tests_failed": [
+    "test_more_than_64_customers[65]",
+    "test_more_than_64_customers[128]"
+   ],
+   "comparison_tests": 22
+  },
+  {
+   "id": "R22",
+   "file": "rust/src/network.rs",
+   "defect": "loads so large that their sum leaves the range of the numbers are let in",
+   "caught": true,
+   "unit_tests_failed": [
+    "tests::a_network_that_does_not_fit_together_is_refused"
+   ],
+   "comparison_tests_failed": [],
+   "comparison_tests": 22
+  }
+ ]
+}
