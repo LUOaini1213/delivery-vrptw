@@ -120,7 +120,8 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     make_copy(work)
-    shutil.copytree(ROOT / "rust", work / "rust", ignore=shutil.ignore_patterns("target"), copy_function=shutil.copyfile)
+    shutil.copytree(ROOT / "rust", work / "rust", ignore=shutil.ignore_patterns("target"), copy_function=shutil.copyfile,
+                    dirs_exist_ok=True)
     # copyfile gives the copies a new date: with the old one, cargo would run what an interrupted earlier run left built
     # one build folder for all copies; link-time optimisation would only make each build slower
     os.environ.update(CARGO_TARGET_DIR=str(COPY / "target"), CARGO_PROFILE_RELEASE_LTO="off")

@@ -194,7 +194,8 @@ HISTORY = ("First run on 2026-09-27: 28/30 killed. Survivors: M21 (inverted regr
            "lateness). Added `test_regret_repair_beats_greedy_on_constructed_case` and "
            "`test_lateness_is_measured_exactly`, then re-ran everything; the table below is that re-run.")
 
-COPY = ["vrptw", "tests", "scripts", "data", "results", "README.md", "MUTATION.md", "requirements-lock.txt",
+# rust: its sources only; the README states how many lines they have and a test checks that
+COPY = ["vrptw", "tests", "scripts", "data", "results", "rust", "README.md", "MUTATION.md", "requirements-lock.txt",
         "pyproject.toml", "pytest.ini", "setup.cfg", "conftest.py"]
 BASELINE = ("BASE", "", "", "", "unmodified copy - must PASS")
 
@@ -235,7 +236,7 @@ def preflight(root: Path, mutants):
 
 def make_copy(dst: Path, *, root=None, excluded_paths=()):
     root = Path(root or ROOT).resolve()
-    excluded = [root / "results" / "mutation-runs", *(Path(p).resolve() for p in excluded_paths)]
+    excluded = [root / "results" / "mutation-runs", root / "rust" / "target", *(Path(p).resolve() for p in excluded_paths)]
 
     def ignore(directory, names):
         ignored = []
